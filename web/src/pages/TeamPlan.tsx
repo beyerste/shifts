@@ -184,6 +184,7 @@ function AssignDialog(props: { teamId: string; entry: Entry; members: Member[]; 
               .map((m) => (
                 <option key={m.userId} value={m.userId}>
                   {m.displayName}
+                  {m.placeholder ? ` (${t('placeholder.badge')})` : ''}
                   {m.scheduled ? '' : ` (${t('member.notScheduled')})`}
                 </option>
               ))}

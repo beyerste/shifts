@@ -128,7 +128,7 @@ paths:
       responses: { '200': { description: Offene Einladungen, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Invitation' } } } } } }
     post:
       summary: Einladen; gibt es die Person schon in der Firma, wird sie direkt eingetragen (status added)
-      requestBody: { content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string }, orgAdmin: { type: boolean }, teamId: { type: string, format: uuid }, teamAdmin: { type: boolean }, scheduled: { type: boolean, default: true } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string }, orgAdmin: { type: boolean }, teamId: { type: string, format: uuid }, teamAdmin: { type: boolean }, scheduled: { type: boolean, default: true }, replacesUserId: { type: string, format: uuid, description: 'Platzhalter im Team, den die Person beim Annehmen ersetzt' } } } } } }
       responses: { '200': { description: 'status: added' }, '201': { description: 'status: invited' } }
   /v1/invitations/{id}:
     parameters: [{ $ref: '#/components/parameters/id' }]
@@ -161,9 +161,21 @@ paths:
   /v1/teams/{id}/members/{userId}:
     parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/userId' }]
     patch:
-      requestBody: { content: { application/json: { schema: { type: object, properties: { admin: { type: boolean }, scheduled: { type: boolean } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { admin: { type: boolean }, scheduled: { type: boolean }, displayName: { type: string, description: nur bei Platzhaltern } } } } } }
       responses: { '204': { description: OK } }
-    delete: { responses: { '204': { description: Entfernt } } }
+    delete: { summary: 'Entfernen; Platzhalter werden ganz gelöscht (409, solange noch eingeplant)', responses: { '204': { description: Entfernt } } }
+  /v1/teams/{id}/placeholders:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      summary: Platzhalter (fiktives Mitglied ohne Anmeldung) anlegen; nur Team-Admins
+      requestBody: { content: { application/json: { schema: { type: object, required: [displayName], properties: { displayName: { type: string }, scheduled: { type: boolean, default: true } } } } } }
+      responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/Member' } } } } }
+  /v1/teams/{id}/placeholders/{userId}/replace:
+    parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/userId' }]
+    post:
+      summary: Platzhalter durch eine echte Person der Firma ersetzen (übernimmt Schichten, Rotationen, Planänderungen)
+      requestBody: { content: { application/json: { schema: { type: object, required: [userId], properties: { userId: { type: string, format: uuid } } } } } }
+      responses: { '204': { description: Ersetzt } }
   /v1/teams/{id}/shifts:
     parameters: [{ $ref: '#/components/parameters/id' }, { name: all, in: query, description: 'true = auch beendete Fassungen', schema: { type: boolean } }]
     get: { responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Shift' } } } } } } }
@@ -333,6 +345,7 @@ components:
         email: { type: string, description: nur für Admins }
         admin: { type: boolean }
         scheduled: { type: boolean }
+        placeholder: { type: boolean, description: 'fiktives Mitglied ohne Anmeldung' }
     Invitation:
       type: object
       properties:

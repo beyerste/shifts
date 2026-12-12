@@ -43,7 +43,7 @@ Eine Person gehört zu genau **einer Firma**, kann dort aber in **mehreren Teams
 | --- | --- | --- |
 | **System-Admin** | Installation (Kommandozeile) | Firmen anlegen, sperren, löschen; ersten Firmen-Admin einladen; Systemeinstellungen |
 | **Firmen-Admin** (mehrere möglich) | System-Admin oder anderer Firmen-Admin | Logo, Farben und Einstellungen der Firma; Teams anlegen und löschen; Team-Admins bestimmen; Benutzer der Firma verwalten |
-| **Team-Admin** (mehrere möglich) | Firmen-Admin oder anderer Team-Admin | Mitglieder einladen und entfernen; Schichten, Rotationen und Aufgaben pflegen; Urlaub freigeben; Plan manuell ändern; Team-Einstellungen |
+| **Team-Admin** (mehrere möglich) | Firmen-Admin oder anderer Team-Admin | Mitglieder einladen und entfernen; Platzhalter anlegen und ersetzen; Schichten, Rotationen und Aufgaben pflegen; Urlaub freigeben; Plan manuell ändern; Team-Einstellungen |
 | **Mitglied** | Team-Admin (Einladung) | Eigene Schichten und Team-Übersicht sehen; Tausch anfragen und beantworten; Urlaub beantragen; Krankmeldung (je nach Team-Einstellung); Benachrichtigungen einstellen |
 
 **Wer darf krankmelden?** Einstellung pro Team, eine von:
@@ -68,6 +68,13 @@ Eine Person gehört zu genau **einer Firma**, kann dort aber in **mehreren Teams
 - Anmeldung mit **E-Mail und Passwort** oder mit einem **Microsoft-Konto** (Entra ID, Arbeits- und private Konten). Ein Konto kann beide Wege verknüpfen.
 - Neue Personen kommen **nur über eine Einladung** in eine Firma: Ein Admin gibt die E-Mail-Adresse ein, die Person bekommt einen Link und registriert sich darüber (oder meldet sich mit Microsoft an). So ist jede Person sofort der richtigen Firma zugeordnet.
 - Wie bei Pfadra: kurzlebiges Zugangstoken (JWT) plus Refresh-Token, Passwörter als scrypt-Hash, E-Mail-Bestätigung, „Passwort vergessen“.
+
+### Platzhalter (fiktive Mitglieder)
+
+- Team-Admins können **Platzhalter** anlegen: fiktive Mitglieder ohne E-Mail und ohne Anmeldung, z. B. „Neue Stelle“ für eine noch offene Stelle oder um den Plan vorab durchzuspielen.
+- Platzhalter lassen sich wie echte Personen fest einer Schicht zuweisen, in Rotationen einreihen und im Plan einsetzen. Sie gehören zu genau einem Team und können weder Admin sein noch Benachrichtigungen bekommen.
+- **Ersetzen:** Ein Platzhalter lässt sich durch ein vorhandenes Mitglied ersetzen, oder man lädt eine neue Person „anstelle des Platzhalters“ ein. Die echte Person übernimmt dann feste Schichten, Plätze in Rotationen und Änderungen im Plan; der Platzhalter wird gelöscht.
+- Ein Platzhalter, der noch eingeplant ist, lässt sich nicht einfach löschen, damit keine Lücken im Plan entstehen.
 
 ### Firmen und Branding
 

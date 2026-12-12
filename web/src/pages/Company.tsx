@@ -138,7 +138,7 @@ function PeopleTab({ org }: { org: Organization }) {
             {users.data.map((u) => (
               <tr key={u.id}>
                 <td>{u.displayName}</td>
-                <td className="muted">{u.email}</td>
+                <td className="muted">{u.placeholder ? <span className="badge">{t('placeholder.badge')}</span> : u.email}</td>
                 <td className="small">
                   {u.teams?.map((tm) => (
                     <span key={tm.id} className="badge">
@@ -148,7 +148,7 @@ function PeopleTab({ org }: { org: Organization }) {
                   ))}
                 </td>
                 <td>
-                  <input type="checkbox" aria-label={t('company.orgAdmin')} checked={u.orgAdmin} disabled={action.busy} onChange={(e) => setAdmin(u, e.target.checked)} />
+                  <input type="checkbox" aria-label={t('company.orgAdmin')} checked={u.orgAdmin} disabled={action.busy || u.placeholder} onChange={(e) => setAdmin(u, e.target.checked)} />
                 </td>
                 <td className="right">
                   {u.id !== me!.user.id ? (
