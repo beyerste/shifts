@@ -1,0 +1,420 @@
+openapi: 3.1.0
+info:
+  title: Shifts API
+  version: 0.1.0
+  description: |
+    Gemeinsame API für Webseite und Apps. Alle Pfade beginnen mit /v1.
+    Anmeldung: `Authorization: Bearer <accessToken>` (15 Minuten gültig), erneuern über /v1/auth/refresh.
+    Clients senden `x-shifts-client` (z. B. `web`, `ios 1.0`), damit Sitzungen erkennbar sind.
+    Fehler kommen als application/problem+json mit einem festen `code` (siehe Problem), den die Clients übersetzen.
+    Datumsangaben sind Kalendertage `JJJJ-MM-TT`, Uhrzeiten `HH:MM`; Zeitpunkte im Plan tragen den Versatz der Firmen-Zeitzone.
+servers:
+  - url: /
+security:
+  - bearer: []
+
+paths:
+  /v1/health:
+    get: { security: [], summary: 'Läuft die API?', responses: { '200': { description: OK } } }
+
+  /v1/auth/providers:
+    get:
+      security: []
+      summary: Verfügbare Anmeldewege
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { microsoft: { type: boolean } } } } } } }
+  /v1/auth/login:
+    post:
+      security: []
+      requestBody: { $ref: '#/components/requestBodies/Login' }
+      responses: { '200': { $ref: '#/components/responses/Session' }, '401': { $ref: '#/components/responses/Problem' } }
+  /v1/auth/refresh:
+    post:
+      security: []
+      summary: Refresh-Token tauschen (jedes Token gilt nur einmal, 60 s Schonfrist)
+      requestBody: { content: { application/json: { schema: { type: object, required: [refreshToken], properties: { refreshToken: { type: string } } } } } }
+      responses: { '200': { $ref: '#/components/responses/Session' }, '401': { $ref: '#/components/responses/Problem' } }
+  /v1/auth/logout:
+    post: { responses: { '204': { description: Abgemeldet } } }
+  /v1/auth/password/forgot:
+    post:
+      security: []
+      summary: Link zum Zurücksetzen per E-Mail (antwortet immer 204)
+      requestBody: { content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string } } } } } }
+      responses: { '204': { description: OK } }
+  /v1/auth/password/reset:
+    post:
+      security: []
+      requestBody: { content: { application/json: { schema: { type: object, required: [token, password], properties: { token: { type: string }, password: { type: string, minLength: 10 } } } } } }
+      responses: { '200': { $ref: '#/components/responses/Session' } }
+  /v1/auth/microsoft/start:
+    post:
+      security: []
+      summary: Anmeldung bei Microsoft beginnen; `link` braucht eine Anmeldung, `invite` ein Einladungstoken
+      requestBody: { content: { application/json: { schema: { type: object, properties: { mode: { enum: [login, invite, link] }, invitationToken: { type: string } } } } } }
+      responses: { '200': { description: Adresse bei Microsoft, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } } }
+  /v1/auth/microsoft/callback:
+    get:
+      security: []
+      summary: Rücksprung von Microsoft; leitet weiter zu /anmelden/microsoft#ergebnis=…&modus=… bzw. #fehler=…
+      responses: { '302': { description: Weiterleitung } }
+  /v1/auth/microsoft/complete:
+    post:
+      security: []
+      requestBody: { content: { application/json: { schema: { type: object, required: [result], properties: { result: { type: string } } } } } }
+      responses: { '200': { $ref: '#/components/responses/Session' }, '204': { description: Konto verbunden (Modus link) } }
+
+  /v1/me:
+    get:
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } } }
+    patch:
+      requestBody: { content: { application/json: { schema: { type: object, properties: { displayName: { type: string }, locale: { enum: [de, en, null] } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } } }
+  /v1/me/password:
+    post:
+      summary: Passwort ändern oder (bei Microsoft-Konten) erstmals festlegen; meldet andere Geräte ab
+      requestBody: { content: { application/json: { schema: { type: object, required: [newPassword], properties: { currentPassword: { type: string }, newPassword: { type: string } } } } } }
+      responses: { '204': { description: OK } }
+  /v1/me/identities/microsoft:
+    delete: { responses: { '204': { description: Verbindung gelöst }, '409': { $ref: '#/components/responses/Problem' } } }
+  /v1/me/plan:
+    get:
+      summary: Eigene Einsätze über alle Teams (höchstens 400 Tage)
+      parameters: [{ $ref: '#/components/parameters/from' }, { $ref: '#/components/parameters/to' }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MyPlan' } } } } }
+
+  /v1/organizations:
+    get: { summary: Alle Firmen (System-Admins), responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Organization' } } } } } } }
+    post:
+      summary: Firma anlegen (System-Admins)
+      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, locale: { enum: [de, en] }, timezone: { type: string }, holidaySubdivision: { $ref: '#/components/schemas/Subdivision' } } } } } }
+      responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/Organization' } } } } }
+  /v1/organizations/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get: { responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Organization' } } } } } }
+    patch:
+      summary: Ändern; `blocked` nur System-Admins, Farben werden auf Lesbarkeit geprüft (Fehler low_contrast mit suggestion)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, locale: { enum: [de, en] }, timezone: { type: string }, holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }, colorPrimary: { $ref: '#/components/schemas/Color' }, colorAccent: { $ref: '#/components/schemas/Color' }, blocked: { type: boolean } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Organization' } } } } }
+    delete: { summary: Firma mit allen Daten löschen (System-Admins), responses: { '204': { description: Gelöscht } } }
+  /v1/organizations/{id}/logo/{variant}:
+    parameters: [{ $ref: '#/components/parameters/id' }, { name: variant, in: path, required: true, schema: { enum: [light, dark] } }]
+    get: { security: [], responses: { '200': { description: Bild, content: { image/png: {}, image/jpeg: {}, image/webp: {} } } } }
+    put:
+      requestBody: { content: { image/png: {}, image/jpeg: {}, image/webp: {} } }
+      responses: { '204': { description: Gespeichert (höchstens 512 KB) } }
+    delete: { responses: { '204': { description: Gelöscht } } }
+  /v1/organizations/{id}/users:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get: { summary: Personen der Firma (System-Admins sehen nur die Firmen-Admins), responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/OrgUser' } } } } } } }
+  /v1/organizations/{id}/users/{userId}:
+    parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/userId' }]
+    patch:
+      requestBody: { content: { application/json: { schema: { type: object, properties: { orgAdmin: { type: boolean }, displayName: { type: string } } } } } }
+      responses: { '200': { description: OK }, '409': { description: last_org_admin } }
+    delete: { responses: { '204': { description: Konto gelöscht }, '409': { description: last_org_admin } } }
+  /v1/organizations/{id}/audit:
+    parameters: [{ $ref: '#/components/parameters/id' }, { name: limit, in: query, schema: { type: integer, maximum: 500 } }]
+    get: { responses: { '200': { description: Neueste zuerst } } }
+  /v1/organizations/{orgId}/teams:
+    parameters: [{ $ref: '#/components/parameters/orgId' }]
+    get: { summary: Teams (Firmen-Admins alle, sonst die eigenen), responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Team' } } } } } } }
+    post:
+      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, color: { $ref: '#/components/schemas/Color' } } } } } }
+      responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } } }
+  /v1/organizations/{orgId}/invitations:
+    parameters: [{ $ref: '#/components/parameters/orgId' }]
+    get:
+      parameters: [{ name: teamId, in: query, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Offene Einladungen, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Invitation' } } } } } }
+    post:
+      summary: Einladen; gibt es die Person schon in der Firma, wird sie direkt eingetragen (status added)
+      requestBody: { content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string }, orgAdmin: { type: boolean }, teamId: { type: string, format: uuid }, teamAdmin: { type: boolean }, scheduled: { type: boolean, default: true } } } } } }
+      responses: { '200': { description: 'status: added' }, '201': { description: 'status: invited' } }
+  /v1/invitations/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    delete: { responses: { '204': { description: Zurückgezogen } } }
+  /v1/invitations/token/{token}:
+    parameters: [{ $ref: '#/components/parameters/token' }]
+    get: { security: [], responses: { '200': { description: Angaben zur Einladung (Firma mit Branding, Team, existingAccount) } } }
+  /v1/invitations/token/{token}/accept:
+    parameters: [{ $ref: '#/components/parameters/token' }]
+    post:
+      security: []
+      summary: Annehmen; neues Konto braucht displayName und password, bestehendes nur password
+      requestBody: { content: { application/json: { schema: { type: object, required: [password], properties: { displayName: { type: string }, password: { type: string }, locale: { enum: [de, en] } } } } } }
+      responses: { '200': { $ref: '#/components/responses/Session' } }
+
+  /v1/teams/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get: { responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } } } }
+    patch:
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, color: { $ref: '#/components/schemas/Color' }, holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }, holidayMode: { $ref: '#/components/schemas/HolidayMode' }, workdays: { type: integer, minimum: 1, maximum: 127 }, sickReportPolicy: { enum: [members, self_and_admins, admins] } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } } }
+    delete: { summary: Nur Firmen-Admins, responses: { '204': { description: Gelöscht } } }
+  /v1/teams/{id}/members:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get: { summary: E-Mail-Adressen nur für Admins, responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Member' } } } } } } }
+    post:
+      summary: Person der Firma ins Team aufnehmen
+      requestBody: { content: { application/json: { schema: { type: object, required: [userId], properties: { userId: { type: string, format: uuid }, admin: { type: boolean }, scheduled: { type: boolean } } } } } }
+      responses: { '204': { description: OK } }
+  /v1/teams/{id}/members/{userId}:
+    parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/userId' }]
+    patch:
+      requestBody: { content: { application/json: { schema: { type: object, properties: { admin: { type: boolean }, scheduled: { type: boolean } } } } } }
+      responses: { '204': { description: OK } }
+    delete: { responses: { '204': { description: Entfernt } } }
+  /v1/teams/{id}/shifts:
+    parameters: [{ $ref: '#/components/parameters/id' }, { name: all, in: query, description: 'true = auch beendete Fassungen', schema: { type: boolean } }]
+    get: { responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Shift' } } } } } } }
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ShiftInput' } } } }
+      responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/Shift' } } } } }
+  /v1/shifts/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      summary: Ändern; mit effectiveFrom nach dem Beginn entsteht ab dem Stichtag eine neue Fassung (neue id), die Vergangenheit bleibt
+      requestBody: { content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/ShiftInput' }, { type: object, properties: { effectiveFrom: { type: string, format: date } } }] } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Shift' } } } } }
+    delete:
+      summary: Löschen, oder mit ?from= ab diesem Tag beenden
+      parameters: [{ name: from, in: query, schema: { type: string, format: date } }]
+      responses: { '204': { description: OK } }
+  /v1/teams/{id}/rotation-groups:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get: { responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RotationGroup' } } } } } } }
+    post:
+      requestBody: { content: { application/json: { schema: { type: object, required: [name, unit, startDate, userIds], properties: { name: { type: string }, unit: { enum: [day, week, holiday] }, length: { type: integer, minimum: 1, maximum: 52 }, startDate: { type: string, format: date }, userIds: { type: array, items: { type: string, format: uuid } } } } } } }
+      responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/RotationGroup' } } } } }
+  /v1/rotation-groups/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } } }
+      responses: { '200': { description: OK } }
+    delete: { responses: { '204': { description: Gelöscht }, '409': { description: Noch von Schichten genutzt } } }
+  /v1/rotation-groups/{id}/members:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    put:
+      summary: Neue Reihenfolge ab Stichtag
+      requestBody: { content: { application/json: { schema: { type: object, required: [validFrom, userIds], properties: { validFrom: { type: string, format: date }, userIds: { type: array, items: { type: string, format: uuid } } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RotationGroup' } } } } }
+  /v1/rotation-groups/{id}/members/{validFrom}:
+    parameters: [{ $ref: '#/components/parameters/id' }, { name: validFrom, in: path, required: true, schema: { type: string, format: date } }]
+    delete: { responses: { '204': { description: Gelöscht } } }
+  /v1/teams/{id}/plan:
+    parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/from' }, { $ref: '#/components/parameters/to' }]
+    get:
+      summary: Berechneter Plan (auch beliebig weit in der Zukunft, höchstens 400 Tage auf einmal)
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TeamPlan' } } } } }
+  /v1/teams/{id}/plan/overrides:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    put:
+      summary: Einsatz von Hand besetzen (userId null = fällt aus); nur Team-Admins
+      requestBody: { content: { application/json: { schema: { type: object, required: [shiftId, date], properties: { shiftId: { type: string, format: uuid }, date: { type: string, format: date }, userId: { type: [string, 'null'], format: uuid } } } } } }
+      responses: { '200': { description: Plan dieses Tages, content: { application/json: { schema: { $ref: '#/components/schemas/TeamPlan' } } } } }
+    delete:
+      parameters: [{ name: shiftId, in: query, required: true, schema: { type: string, format: uuid } }, { name: date, in: query, required: true, schema: { type: string, format: date } }]
+      responses: { '204': { description: Auf Regel zurückgesetzt } }
+
+  /v1/holiday-regions:
+    get: { security: [], summary: Bundesländer und Feiertage zur Auswahl, responses: { '200': { description: OK } } }
+  /v1/teams/{id}/holidays:
+    parameters: [{ $ref: '#/components/parameters/id' }, { name: year, in: query, required: true, schema: { type: integer } }]
+    get: { responses: { '200': { description: 'Feiertage des Jahres (gesetzliche und eigene)', content: { application/json: { schema: { type: object, properties: { subdivision: { $ref: '#/components/schemas/Subdivision' }, holidays: { type: array, items: { $ref: '#/components/schemas/Holiday' } } } } } } } } }
+  /v1/organizations/{orgId}/custom-holidays:
+    parameters: [{ $ref: '#/components/parameters/orgId' }]
+    get:
+      parameters: [{ name: teamId, in: query, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Eigene Tage der Firma (und des Teams) } }
+    post:
+      summary: Freien Tag (extra) oder ausgeblendeten Feiertag (suppress) anlegen; mit teamId nur für ein Team
+      requestBody: { content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { enum: [extra, suppress] }, teamId: { type: string, format: uuid }, date: { type: string, format: date }, name: { type: string }, yearly: { type: boolean }, holidayKey: { type: string } } } } } }
+      responses: { '201': { description: Angelegt } }
+  /v1/custom-holidays/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    delete: { responses: { '204': { description: Gelöscht } } }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    orgId: { name: orgId, in: path, required: true, schema: { type: string, format: uuid } }
+    userId: { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    token: { name: token, in: path, required: true, schema: { type: string } }
+    from: { name: from, in: query, required: true, schema: { type: string, format: date } }
+    to: { name: to, in: query, required: true, schema: { type: string, format: date } }
+  requestBodies:
+    Login:
+      content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } }
+  responses:
+    Session:
+      description: Angemeldet
+      content: { application/json: { schema: { type: object, required: [accessToken, refreshToken], properties: { accessToken: { type: string }, refreshToken: { type: string }, expiresIn: { type: integer }, user: { $ref: '#/components/schemas/User' } } } } }
+    Problem:
+      description: Fehler
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+  schemas:
+    Problem:
+      type: object
+      required: [code, title, status]
+      properties:
+        code:
+          type: string
+          enum: [invalid_input, low_contrast, wrong_password, invalid_credentials, invalid_token, unauthorized, forbidden, organization_blocked, not_found, conflict, email_in_other_organization, email_taken, identity_not_linked, identity_taken, last_org_admin, last_system_admin, too_many_requests, provider_not_configured]
+        title: { type: string }
+        detail: { type: string }
+        status: { type: integer }
+    Color: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+    Subdivision: { type: [string, 'null'], description: 'Bundesland, z. B. DE-BY; null = nur bundesweite Feiertage bzw. wie die Firma' }
+    HolidayMode: { enum: [holiday_shifts, off, regular, per_shift] }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: [string, 'null'] }
+        email: { type: string }
+        displayName: { type: string }
+        locale: { enum: [de, en, null] }
+        systemAdmin: { type: boolean }
+        orgAdmin: { type: boolean }
+        providers: { type: array, items: { enum: [email, microsoft] } }
+    Organization:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        timezone: { type: string }
+        locale: { enum: [de, en] }
+        holidayCountry: { type: string }
+        holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }
+        colorPrimary: { $ref: '#/components/schemas/Color' }
+        colorAccent: { $ref: '#/components/schemas/Color' }
+        logos: { type: array, items: { enum: [light, dark] } }
+        blocked: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        userCount: { type: integer }
+        teamCount: { type: integer }
+    Me:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        organization: { oneOf: [{ $ref: '#/components/schemas/Organization' }, { type: 'null' }] }
+        teams: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, color: { type: string }, member: { type: boolean }, admin: { type: boolean }, scheduled: { type: boolean } } } }
+        microsoft: { type: boolean, description: Microsoft-Anmeldung eingerichtet }
+    OrgUser:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string }
+        displayName: { type: string }
+        orgAdmin: { type: boolean }
+        providers: { type: array, items: { type: string } }
+        teams: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, admin: { type: boolean }, scheduled: { type: boolean } } } }
+    Team:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        name: { type: string }
+        color: { type: string }
+        holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }
+        holidayMode: { $ref: '#/components/schemas/HolidayMode' }
+        workdays: { type: integer, description: 'Bitmaske, Bit 0 = Montag; zählt für Urlaubstage' }
+        sickReportPolicy: { enum: [members, self_and_admins, admins] }
+        admin: { type: boolean }
+        member: { type: boolean }
+        memberCount: { type: integer }
+    Member:
+      type: object
+      properties:
+        userId: { type: string }
+        displayName: { type: string }
+        email: { type: string, description: nur für Admins }
+        admin: { type: boolean }
+        scheduled: { type: boolean }
+    Invitation:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string }
+        orgAdmin: { type: boolean }
+        teamId: { type: [string, 'null'] }
+        teamName: { type: [string, 'null'] }
+        teamAdmin: { type: boolean }
+        scheduled: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+    ShiftInput:
+      type: object
+      properties:
+        name: { type: string }
+        color: { type: string }
+        kind: { enum: [regular, holiday], description: nur beim Anlegen }
+        startTime: { type: string, example: '06:00' }
+        endTime: { type: string, description: 'kleiner oder gleich startTime = endet am Folgetag' }
+        weekdays: { type: integer, description: 'Bitmaske, Bit 0 = Montag' }
+        breaks: { type: array, items: { type: object, properties: { minutes: { type: integer }, start: { type: string } } } }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        critical: { type: boolean }
+        onHoliday: { enum: [skip, run], description: 'nur im Feiertagsmodus per_shift' }
+        holidayScope: { enum: [all, selected] }
+        holidayKeys: { type: array, items: { type: string } }
+        holidayWorks: { type: boolean }
+        assignment: { enum: [fixed, rotation, shift, none], description: 'shift nur für Feiertagsschichten' }
+        userId: { type: [string, 'null'] }
+        rotationGroupId: { type: [string, 'null'] }
+        sourceShiftId: { type: [string, 'null'] }
+        rotationOffset: { type: integer }
+        sort: { type: integer }
+    Shift:
+      allOf: [{ $ref: '#/components/schemas/ShiftInput' }, { type: object, properties: { id: { type: string, format: uuid } } }]
+    RotationGroup:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        unit: { enum: [day, week, holiday] }
+        length: { type: integer }
+        startDate: { type: string, format: date }
+        segments: { type: array, items: { type: object, properties: { validFrom: { type: string, format: date }, userIds: { type: array, items: { type: string } } } } }
+    Holiday:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        key: { type: string }
+        name: { oneOf: [{ type: string }, { type: object, properties: { de: { type: string }, en: { type: string } } }] }
+        custom: { type: boolean }
+    Entry:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        shiftId: { type: string }
+        kind: { enum: [regular, holiday] }
+        start: { type: string, example: '2027-01-04T06:00:00+01:00' }
+        end: { type: string }
+        durationMinutes: { type: integer }
+        workMinutes: { type: integer }
+        critical: { type: boolean }
+        userId: { type: [string, 'null'], description: wer tatsächlich arbeitet }
+        plannedUserId: { type: [string, 'null'], description: wer laut Regel dran wäre }
+        status: { enum: [assigned, dropped, unstaffed, open] }
+        reason: { enum: [manual, swap, cover] }
+        absence: { type: object, properties: { userId: { type: string }, kind: { enum: [vacation, sick], description: nur für Admins } } }
+    TeamPlan:
+      type: object
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        holidays: { type: array, items: { $ref: '#/components/schemas/Holiday' } }
+        entries: { type: array, items: { $ref: '#/components/schemas/Entry' } }
+        shifts: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, color: { type: string }, kind: { type: string }, critical: { type: boolean } } } }
+        people: { type: array, items: { type: object, properties: { id: { type: string }, displayName: { type: string } } } }
+    MyPlan:
+      type: object
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        entries: { type: array, items: { allOf: [{ $ref: '#/components/schemas/Entry' }, { type: object, properties: { teamId: { type: string }, teamName: { type: string }, teamColor: { type: string }, shiftName: { type: string }, shiftColor: { type: string } } }] } }
+        holidays: { type: object, additionalProperties: { type: array, items: { $ref: '#/components/schemas/Holiday' } }, description: je Team }
+        teams: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, color: { type: string } } } }
