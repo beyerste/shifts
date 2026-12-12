@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { del, get, patch, post, put } from '../api'
 import { Check, Dialog, ErrorMessage, Field, Loading, Swatch, WeekdayPicker, useAction, useLoad } from '../components'
 import { formatDate, todayIso, weekdayNames } from '../dates'
-import { useI18n } from '../i18n'
-import type { DayTime, Member, Regions, RotationGroup, Shift, Team } from '../types'
+import { localized, useI18n } from '../i18n'
+import type { DayTime, Holiday, Member, RotationGroup, Shift, Team } from '../types'
 
 type Draft = Omit<Shift, 'id' | 'validTo' | 'breaks'> & { breakMinutes: number }
 
@@ -134,7 +134,19 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
   // Änderungen an laufenden Schichten gelten ab einem Stichtag; die Vergangenheit bleibt
   const running = !!props.shift && props.shift.validFrom < today
   const [effectiveFrom, setEffectiveFrom] = useState(today)
-  const regions = useLoad(() => get<Regions>('/v1/holiday-regions'), [])
+  // Nur die Feiertage, die für das Team gelten (Bundesland, eigene freie Tage, ausgeblendete), dieses und nächstes Jahr
+  const year = Number(today.slice(0, 4))
+  const teamHolidays = useLoad(
+    () => Promise.all([year, year + 1].map((y) => get<{ holidays: Holiday[] }>(`/v1/teams/${props.team.id}/holidays?year=${y}`))),
+    [props.team.id, year],
+  )
+  const holidayOptions = (() => {
+    const seen = new Map<string, string>()
+    for (const list of teamHolidays.data ?? []) for (const h of list.holidays) if (!seen.has(h.key)) seen.set(h.key, localized(h.name, locale))
+    // Schon gewählte Feiertage, die nicht mehr gelten, bleiben sichtbar, damit man sie abwählen kann
+    for (const k of d.holidayKeys) if (!seen.has(k)) seen.set(k, k)
+    return [...seen].map(([key, name]) => ({ key, name }))
+  })()
   const action = useAction()
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((x) => ({ ...x, [key]: value }))
   const holiday = d.kind === 'holiday'
@@ -296,10 +308,10 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
             </label>
             {d.holidayScope === 'selected' ? (
               <div className="check-grid">
-                {regions.data?.holidays.map((h) => (
+                {holidayOptions.map((h) => (
                   <Check
                     key={h.key}
-                    label={h.name[locale]}
+                    label={h.name}
                     checked={d.holidayKeys.includes(h.key)}
                     onChange={(v) => set('holidayKeys', v ? [...d.holidayKeys, h.key] : d.holidayKeys.filter((k) => k !== h.key))}
                   />
