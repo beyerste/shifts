@@ -3,12 +3,12 @@ import { del, get, patch, post, put } from '../api'
 import { Check, Dialog, ErrorMessage, Field, Loading, Swatch, WeekdayPicker, useAction, useLoad } from '../components'
 import { formatDate, todayIso, weekdayNames } from '../dates'
 import { useI18n } from '../i18n'
-import type { Member, Regions, RotationGroup, Shift, Team } from '../types'
+import type { DayTime, Member, Regions, RotationGroup, Shift, Team } from '../types'
 
 type Draft = Omit<Shift, 'id' | 'validTo' | 'breaks'> & { breakMinutes: number }
 
 const NEW_SHIFT: Draft = {
-  name: '', color: '#3b6ea5', kind: 'regular', startTime: '08:00', endTime: '16:00', weekdays: 31, breakMinutes: 0,
+  name: '', color: '#3b6ea5', kind: 'regular', startTime: '08:00', endTime: '16:00', weekdays: 31, dayTimes: [], breakMinutes: 0,
   validFrom: todayIso(), critical: false, onHoliday: 'skip', holidayScope: 'all', holidayKeys: [], holidayWorks: true,
   assignment: 'none', userId: null, rotationGroupId: null, sourceShiftId: null, rotationOffset: 0,
 }
@@ -62,8 +62,10 @@ export function ShiftsTab({ team, members }: { team: Team; members: Member[] }) 
           <div className="grow">
             <strong>{s.name}</strong> {s.critical ? <span className="badge critical">{t('shift.critical')}</span> : null}
             <div className="muted small">
-              {s.startTime}–{s.endTime}
-              {s.kind === 'regular' ? ` · ${names.filter((_, i) => s.weekdays & (1 << i)).join(', ')}` : ''}
+              {s.kind === 'regular' && s.dayTimes.length
+                ? s.dayTimes.filter((x) => s.weekdays & (1 << x.weekday)).map((x) => `${names[x.weekday]} ${x.startTime}–${x.endTime}`).join(', ')
+                : `${s.startTime}–${s.endTime}`}
+              {s.kind === 'regular' && !s.dayTimes.length ? ` · ${names.filter((_, i) => s.weekdays & (1 << i)).join(', ')}` : ''}
               {s.kind === 'holiday' && !s.holidayWorks ? ` · ${t('shift.noWork')}` : ''}
               {' · '}
               {who(s)}
@@ -136,12 +138,22 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
   const action = useAction()
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((x) => ({ ...x, [key]: value }))
   const holiday = d.kind === 'holiday'
+  const names = weekdayNames(locale)
+  const perDay = !holiday && d.dayTimes.length > 0
+  const selectedDays = [0, 1, 2, 3, 4, 5, 6].filter((i) => d.weekdays & (1 << i))
+  const timesOf = (weekday: number): DayTime => d.dayTimes.find((x) => x.weekday === weekday) ?? { weekday, startTime: d.startTime, endTime: d.endTime }
+  const setDay = (weekday: number, key: 'startTime' | 'endTime', value: string) =>
+    set('dayTimes', [...d.dayTimes.filter((x) => x.weekday !== weekday), { ...timesOf(weekday), [key]: value }].sort((a, b) => a.weekday - b.weekday))
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const { breakMinutes, validFrom, kind, ...rest } = d
+    // Zeiten pro Wochentag: für jeden gewählten Tag ein Eintrag; Standardzeit = erster Tag (für die Sortierung)
+    const days = perDay ? selectedDays.map(timesOf) : []
     const body = {
       ...rest,
+      dayTimes: days,
+      ...(days.length ? { startTime: days[0]!.startTime, endTime: days[0]!.endTime } : {}),
       breaks: breakMinutes > 0 ? [{ minutes: breakMinutes }] : [],
       ...(props.shift ? (running ? { effectiveFrom } : { validFrom }) : { kind, validFrom }),
     }
@@ -167,12 +179,16 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
         {!holiday || d.holidayWorks ? (
           <>
             <div className="inline">
-              <Field label={t('shift.start')}>
-                <input type="time" required value={d.startTime} onChange={(e) => set('startTime', e.target.value)} />
-              </Field>
-              <Field label={t('shift.end')} hint={d.endTime <= d.startTime ? t('shift.overnight') : undefined}>
-                <input type="time" required value={d.endTime} onChange={(e) => set('endTime', e.target.value)} />
-              </Field>
+              {perDay ? null : (
+                <>
+                  <Field label={t('shift.start')}>
+                    <input type="time" required value={d.startTime} onChange={(e) => set('startTime', e.target.value)} />
+                  </Field>
+                  <Field label={t('shift.end')} hint={d.endTime <= d.startTime ? t('shift.overnight') : undefined}>
+                    <input type="time" required value={d.endTime} onChange={(e) => set('endTime', e.target.value)} />
+                  </Field>
+                </>
+              )}
               <Field label={t('shift.breakMinutes')}>
                 <input type="number" min={0} max={240} value={d.breakMinutes} onChange={(e) => set('breakMinutes', Number(e.target.value))} />
               </Field>
@@ -181,6 +197,35 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
               <Field label={t('shift.weekdays')}>
                 <WeekdayPicker value={d.weekdays} onChange={(v) => set('weekdays', v)} />
               </Field>
+            ) : null}
+            {!holiday ? <Check label={t('shift.perDay')} checked={perDay} onChange={(on) => set('dayTimes', on ? selectedDays.map(timesOf) : [])} /> : null}
+            {perDay ? (
+              <table className="list day-times">
+                <thead>
+                  <tr>
+                    <th>{t('shift.weekday')}</th>
+                    <th>{t('shift.start')}</th>
+                    <th>{t('shift.end')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedDays.map((i) => {
+                    const x = timesOf(i)
+                    return (
+                      <tr key={i}>
+                        <td>{names[i]}</td>
+                        <td>
+                          <input type="time" required aria-label={`${names[i]} ${t('shift.start')}`} value={x.startTime} onChange={(e) => setDay(i, 'startTime', e.target.value)} />
+                        </td>
+                        <td>
+                          <input type="time" required aria-label={`${names[i]} ${t('shift.end')}`} value={x.endTime} onChange={(e) => setDay(i, 'endTime', e.target.value)} />
+                          {x.endTime <= x.startTime ? <span className="muted small"> {t('shift.overnight')}</span> : null}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             ) : null}
             <Check label={t('shift.criticalLabel')} checked={d.critical} onChange={(v) => set('critical', v)} />
             {!holiday && props.team.holidayMode === 'per_shift' ? (

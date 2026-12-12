@@ -9,7 +9,8 @@ Alle Beispiele nutzen ein Team in Nordrhein-Westfalen (Feiertagsregion `DE-NW`),
 1. **Ein Einsatz gehört zum Starttag.** Eine Schicht von 22:00 bis 06:00 am Freitag ist ein Einsatz am Freitag, auch wenn sie am Samstag endet.
 2. **Uhrzeiten sind Ortszeit** der Firma bzw. des Teams. Die Dauer wird über die echte Zeit gerechnet, also auch über die Zeitumstellung hinweg.
 3. **Regeln wirken nur innerhalb von „gültig von / bis“.** Vor dem Startdatum einer Schicht oder Rotation gibt es keinen Einsatz.
-4. **Der Plan kennt keine Zukunft, die noch niemand eingetragen hat.** Jede Abfrage liefert den Stand nach heutigem Wissen.
+4. **Arbeitszeiten können je Wochentag abweichen.** Hat eine Schicht für einen Wochentag eigene Zeiten, gelten an diesem Tag diese; sonst die Start- und Endzeit der Schicht.
+5. **Der Plan kennt keine Zukunft, die noch niemand eingetragen hat.** Jede Abfrage liefert den Stand nach heutigem Wissen.
 
 | Fall | Erwartung |
 | --- | --- |
@@ -17,6 +18,7 @@ Alle Beispiele nutzen ein Team in Nordrhein-Westfalen (Feiertagsregion `DE-NW`),
 | Nachtdienst 22:00–06:00, Sa 27.3.2027 (Umstellung auf Sommerzeit in der Nacht) | Einsatz am 27.3., Dauer 7:00 h |
 | Nachtdienst 22:00–06:00, Sa 30.10.2027 (Umstellung auf Winterzeit) | Einsatz am 30.10., Dauer 9:00 h |
 | Schicht gültig ab 4.1.2027, Abfrage 3.1.2027 | kein Einsatz |
+| Frühdienst 06:00–14:00, freitags 06:00–12:00; Mo 4.1. und Fr 8.1.2027 | Mo endet 14:00, Fr endet 12:00 (6:00 h) |
 
 ## 2. Rotation
 

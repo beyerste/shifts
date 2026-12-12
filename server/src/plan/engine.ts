@@ -29,6 +29,8 @@ export type Shift = {
   endTime: string
   /** Bit 0 = Montag … Bit 6 = Sonntag; nur normale Schichten */
   weekdays: number
+  /** Abweichende Zeiten für einzelne Wochentage (0 = Montag … 6 = Sonntag); sonst gelten startTime/endTime */
+  dayTimes?: DayTime[]
   breaks: { minutes: number; start?: string }[]
   validFrom: IsoDate
   validTo: IsoDate | null
@@ -44,6 +46,8 @@ export type Shift = {
   rotationOffset: number
   sort?: number
 }
+
+export type DayTime = { weekday: number; startTime: string; endTime: string }
 
 export type RotationGroup = {
   id: string
@@ -237,8 +241,9 @@ export function createPlanner(rules: TeamRules) {
   const absenceOf = (userId: string, date: IsoDate) => (rules.absences ?? []).find((a) => a.userId === userId && a.from <= date && a.to >= date)
 
   const timing = (shift: Shift, date: IsoDate) => {
-    const startMin = minutesOf(shift.startTime)
-    const endMin = minutesOf(shift.endTime)
+    const own = shift.dayTimes?.find((d) => d.weekday === weekday(date))
+    const startMin = minutesOf(own?.startTime ?? shift.startTime)
+    const endMin = minutesOf(own?.endTime ?? shift.endTime)
     const start = zonedTime(date, startMin, rules.timezone)
     const end = zonedTime(endMin <= startMin ? addDays(date, 1) : date, endMin, rules.timezone)
     const durationMinutes = Math.round((end.getTime() - start.getTime()) / 60_000)

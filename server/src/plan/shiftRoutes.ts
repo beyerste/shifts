@@ -6,6 +6,7 @@ import { problems } from '../problem.ts'
 import * as v from '../validate.ts'
 import { addDays } from './dates.ts'
 import { SHIFT_SELECT, loadGroups, toShift, type ShiftRow } from './load.ts'
+import type { DayTime } from './engine.ts'
 
 /** Personen müssen im Team sein */
 async function requireMembers(db: Db, teamId: string, userIds: string[]) {
@@ -21,6 +22,7 @@ type ShiftFields = {
   start_time: string
   end_time: string
   weekdays: number
+  day_times: DayTime[]
   breaks: { minutes: number; start?: string }[]
   valid_from: string
   valid_to: string | null
@@ -38,7 +40,7 @@ type ShiftFields = {
 }
 
 const COLUMNS: (keyof ShiftFields)[] = [
-  'name', 'color', 'kind', 'start_time', 'end_time', 'weekdays', 'breaks', 'valid_from', 'valid_to', 'is_critical', 'on_holiday',
+  'name', 'color', 'kind', 'start_time', 'end_time', 'weekdays', 'day_times', 'breaks', 'valid_from', 'valid_to', 'is_critical', 'on_holiday',
   'holiday_scope', 'holiday_keys', 'holiday_works', 'assignment', 'user_id', 'rotation_group_id', 'source_shift_id', 'rotation_offset', 'sort',
 ]
 
@@ -55,12 +57,29 @@ function breaks(input: v.Obj): ShiftFields['breaks'] | undefined {
   })
 }
 
+/** Abweichende Zeiten pro Wochentag: höchstens ein Eintrag je Tag, nach Wochentag sortiert */
+function dayTimes(input: v.Obj): DayTime[] | undefined {
+  const value = input.dayTimes
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length > 7) throw problems.invalidInput('Feld "dayTimes" muss eine Liste mit höchstens 7 Einträgen sein.')
+  const list = value.map((d) => {
+    const o = v.body(d)
+    const weekday = v.integer(o, 'weekday', 0, 6)
+    const startTime = v.time(o, 'startTime')
+    const endTime = v.time(o, 'endTime')
+    if (weekday === undefined || !startTime || !endTime) throw problems.invalidInput('Jeder Eintrag in "dayTimes" braucht "weekday", "startTime" und "endTime".')
+    return { weekday, startTime, endTime }
+  })
+  if (new Set(list.map((d) => d.weekday)).size !== list.length) throw problems.invalidInput('Jeder Wochentag darf in "dayTimes" nur einmal vorkommen.')
+  return list.sort((a, b) => a.weekday - b.weekday)
+}
+
 /** Eingaben übernehmen und gegen den bisherigen Stand (oder Standardwerte) prüfen */
 async function shiftFields(db: Db, teamId: string, input: v.Obj, base: ShiftFields | undefined, selfId?: string): Promise<ShiftFields> {
   const f: ShiftFields = base
     ? { ...base }
     : {
-        name: '', color: '#3b6ea5', kind: 'regular', start_time: '', end_time: '', weekdays: 31, breaks: [], valid_from: '', valid_to: null,
+        name: '', color: '#3b6ea5', kind: 'regular', start_time: '', end_time: '', weekdays: 31, day_times: [], breaks: [], valid_from: '', valid_to: null,
         is_critical: false, on_holiday: 'skip', holiday_scope: 'all', holiday_keys: [], holiday_works: true, assignment: 'none',
         user_id: null, rotation_group_id: null, source_shift_id: null, rotation_offset: 0, sort: 0,
       }
@@ -73,6 +92,7 @@ async function shiftFields(db: Db, teamId: string, input: v.Obj, base: ShiftFiel
   maybe('start_time', v.time(input, 'startTime'))
   maybe('end_time', v.time(input, 'endTime'))
   maybe('weekdays', v.integer(input, 'weekdays', 0, 127))
+  maybe('day_times', dayTimes(input))
   maybe('breaks', breaks(input))
   maybe('valid_from', v.date(input, 'validFrom', true))
   if (input.validTo !== undefined) f.valid_to = input.validTo === null ? null : v.date(input, 'validTo')!
@@ -120,7 +140,7 @@ async function shiftFields(db: Db, teamId: string, input: v.Obj, base: ShiftFiel
 }
 
 async function insertShift(db: Db, teamId: string, f: ShiftFields): Promise<ShiftRow> {
-  const values = COLUMNS.map((c) => (c === 'breaks' ? JSON.stringify(f[c]) : f[c]))
+  const values = COLUMNS.map((c) => (c === 'breaks' || c === 'day_times' ? JSON.stringify(f[c]) : f[c]))
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO shifts (team_id, ${COLUMNS.join(', ')}) VALUES ($1, ${COLUMNS.map((_, i) => `$${i + 2}`).join(', ')}) RETURNING id`,
     [teamId, ...values],
@@ -193,7 +213,7 @@ export async function shiftRoutes(app: FastifyInstance): Promise<void> {
     const fields = await shiftFields(db, row.team_id, input, base, row.id)
     await db.query(
       `UPDATE shifts SET ${COLUMNS.filter((c) => c !== 'kind').map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = now() WHERE id = $1`,
-      [row.id, ...COLUMNS.filter((c) => c !== 'kind').map((c) => (c === 'breaks' ? JSON.stringify(fields[c]) : fields[c]))],
+      [row.id, ...COLUMNS.filter((c) => c !== 'kind').map((c) => (c === 'breaks' || c === 'day_times' ? JSON.stringify(fields[c]) : fields[c]))],
     )
     await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'update', entity: 'shift', entityId: row.id, data: input })
     return toShift((await db.query<ShiftRow>(`${SHIFT_SELECT} WHERE id = $1`, [row.id])).rows[0]!)

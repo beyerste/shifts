@@ -62,6 +62,8 @@ export type Invitation = {
   expiresAt: string
 }
 
+export type DayTime = { weekday: number; startTime: string; endTime: string }
+
 export type Shift = {
   id: string
   name: string
@@ -70,6 +72,8 @@ export type Shift = {
   startTime: string
   endTime: string
   weekdays: number
+  /** Abweichende Zeiten pro Wochentag (0 = Montag); leer = jeden Tag gleich */
+  dayTimes: DayTime[]
   breaks: { minutes: number; start?: string }[]
   validFrom: string
   validTo: string | null

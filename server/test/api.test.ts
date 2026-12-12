@@ -240,6 +240,15 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const colored = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-05&to=2027-01-05`, undefined, ben.token))
     assert.equal(colored.people.find((p: any) => p.id === anna.id).color, '#aa3377')
     assert.equal((await request('PATCH', `/v1/teams/${team.id}/members/${anna.id}`, { color: 'rot' }, admin)).statusCode, 400)
+    // Abweichende Zeiten pro Wochentag
+    const fri = ok(await request('PATCH', `/v1/shifts/${frueh.id}`, { dayTimes: [{ weekday: 4, startTime: '06:00', endTime: '12:00' }] }, admin))
+    assert.deepEqual(fri.dayTimes, [{ weekday: 4, startTime: '06:00', endTime: '12:00' }])
+    const friPlan = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-07&to=2027-01-08`, undefined, admin))
+    const friEntries = friPlan.entries.filter((e: any) => e.shiftId === frueh.id)
+    assert.deepEqual(friEntries.map((e: any) => e.end), ['2027-01-07T14:00:00+01:00', '2027-01-08T12:00:00+01:00'])
+    const twice = { dayTimes: [{ weekday: 4, startTime: '06:00', endTime: '12:00' }, { weekday: 4, startTime: '07:00', endTime: '12:00' }] }
+    assert.equal((await request('PATCH', `/v1/shifts/${frueh.id}`, twice, admin)).statusCode, 400)
+    ok(await request('PATCH', `/v1/shifts/${frueh.id}`, { dayTimes: [] }, admin))
     // Schichten im Plan nach Anfangszeit
     assert.deepEqual(week.shifts.map((x: any) => x.startTime), ['06:00', '09:00', '16:00'])
     const standby = week.entries.filter((e: any) => e.shiftId !== frueh.id)
