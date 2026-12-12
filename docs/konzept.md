@@ -52,7 +52,7 @@ Eine Person gehört zu genau **einer Firma**, kann dort aber in **mehreren Teams
 2. jedes Mitglied des Teams (für sich und andere)
 3. nur Team-Admins
 
-Vorschlag für den Standard: Stufe 2, weil das dem Wunsch aus Issue #1 entspricht.
+**Standard ist Stufe 2:** Jedes Mitglied kann krankmelden. Team-Admins können das pro Team einschränken.
 
 ## Funktionen
 
@@ -168,7 +168,8 @@ invitations          id, organization_id, team_id?, email, role, token_hash, exp
 refresh_tokens       wie bei Pfadra
 
 teams                id, organization_id, name, color, sick_report_policy
-                     ('self_and_admins' | 'members' | 'admins'), created_at
+                     ('self_and_admins' | 'members' | 'admins', Standard 'members'),
+                     created_at
 team_members         team_id, user_id, is_admin, is_scheduled, joined_at, left_at
 
 shifts               id, team_id, name, color, start_time, end_time, weekdays (bitmask),
