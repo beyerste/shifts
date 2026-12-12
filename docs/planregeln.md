@@ -1,0 +1,197 @@
+# Shifts – Planregeln mit Prüfwerten
+
+Diese Datei legt fest, wie der Server den Plan berechnet (siehe [Konzept, „Wie der Plan entsteht“](konzept.md#wie-der-plan-entsteht)). Jede Regel hat Prüfwerte. Die Server-Tests prüfen genau diese Werte; ändert sich eine Regel, ändern sich zuerst die Prüfwerte hier.
+
+Alle Beispiele nutzen ein Team in Nordrhein-Westfalen (Feiertagsregion `DE-NW`), Zeitzone Europe/Berlin, und die Personen Anna (A), Ben (B) und Clara (C).
+
+## 1. Grundsätze
+
+1. **Ein Einsatz gehört zum Starttag.** Eine Schicht von 22:00 bis 06:00 am Freitag ist ein Einsatz am Freitag, auch wenn sie am Samstag endet.
+2. **Uhrzeiten sind Ortszeit** der Firma bzw. des Teams. Die Dauer wird über die echte Zeit gerechnet, also auch über die Zeitumstellung hinweg.
+3. **Regeln wirken nur innerhalb von „gültig von / bis“.** Vor dem Startdatum einer Schicht oder Rotation gibt es keinen Einsatz.
+4. **Der Plan kennt keine Zukunft, die noch niemand eingetragen hat.** Jede Abfrage liefert den Stand nach heutigem Wissen.
+
+| Fall | Erwartung |
+| --- | --- |
+| Nachtdienst 22:00–06:00, Fr 8.1.2027 | Einsatz am 8.1., Dauer 8:00 h |
+| Nachtdienst 22:00–06:00, Sa 27.3.2027 (Umstellung auf Sommerzeit in der Nacht) | Einsatz am 27.3., Dauer 7:00 h |
+| Nachtdienst 22:00–06:00, Sa 30.10.2027 (Umstellung auf Winterzeit) | Einsatz am 30.10., Dauer 9:00 h |
+| Schicht gültig ab 4.1.2027, Abfrage 3.1.2027 | kein Einsatz |
+
+## 2. Rotation
+
+**Tägliche Rotation** zählt **Einsatztage**: Tage, an denen die Schicht laut ihren Wochentagen stattfinden würde. Eine Schicht kann an jedem Wochentag stattfinden, auch am Wochenende. Nur bei einer Schicht, die z. B. nur Mo–Fr stattfindet, zählen Samstag und Sonntag nicht mit.
+
+**Wöchentliche Rotation** zählt **Kalenderwochen** (Montag bis Sonntag) ab der Woche des Startdatums.
+
+Bei *n* Tagen bzw. Wochen pro Person wechselt die Person nach *n* Einsatztagen bzw. Wochen.
+
+**Feiertage, Urlaub und Krankheit halten die Rotation nicht an.** Die Zählung läuft weiter, als gäbe es sie nicht. So bleibt der Plan vorhersehbar, und für Feiertagsschichten mit „andere Schicht“ lässt sich bestimmen, wer an einem Feiertag regulär dran gewesen wäre.
+
+Position = (gezählte Einsatztage bzw. Wochen seit Start ÷ *n*, abgerundet, + Versatz der Schicht) mod Anzahl Personen.
+
+### Prüfwerte
+
+Frühdienst Mo–Fr, Rotation A, B, C, täglich, Start Mo 4.1.2027:
+
+| Tag | Person |
+| --- | --- |
+| Mo 4.1. | A |
+| Di 5.1. | B |
+| Mi 6.1. | C |
+| Do 7.1. | A |
+| Fr 8.1. | B |
+| Sa 9.1., So 10.1. | kein Einsatz |
+| Mo 11.1. | C |
+| Di 12.1. | A |
+
+Pforte **Mo–So** (auch am Wochenende), Rotation A, B, C, täglich, Start Mo 4.1.2027:
+
+| Tag | Person |
+| --- | --- |
+| Fr 8.1. | B |
+| Sa 9.1. | C |
+| So 10.1. | A |
+| Mo 11.1. | B |
+
+Spätdienst Mo–Fr, **dieselbe Rotation mit Versatz 1**:
+
+| Tag | Person |
+| --- | --- |
+| Mo 4.1. | B |
+| Di 5.1. | C |
+| Mi 6.1. | A |
+
+Bereitschaft, Rotation A, B, **wöchentlich**, Start Mi 6.1.2027 (die Woche beginnt am Montag 4.1.):
+
+| Zeitraum | Person |
+| --- | --- |
+| 6.1.–10.1. | A |
+| 11.1.–17.1. | B |
+| 18.1.–24.1. | A |
+
+Dieselbe Bereitschaft **alle 2 Wochen**, Start Mo 4.1.2027:
+
+| Zeitraum | Person |
+| --- | --- |
+| 4.1.–17.1. | A |
+| 18.1.–31.1. | B |
+| 1.2.–14.2. | A |
+
+**Änderung der Gruppe:** Ab Mo 11.1.2027 kommt Dirk (D) als vierte Person dazu, Reihenfolge A, B, C, D. Bis 10.1. bleibt alles wie oben. Ab dem Stichtag beginnt ein neuer Abschnitt: Die Zählung startet am Stichtag neu, und zwar mit der Person, die nach der zuletzt eingeteilten Person kommt. So kommt niemand zweimal hintereinander oder gar nicht dran.
+
+| Tag | Person |
+| --- | --- |
+| Fr 8.1. (letzter Tag vorher) | B |
+| Mo 11.1. | C |
+| Di 12.1. | D |
+| Mi 13.1. | A |
+| Do 14.1. | B |
+
+Fällt die zuletzt eingeteilte Person weg, beginnt der neue Abschnitt mit der Person, die in der alten Reihenfolge als nächste dran gewesen wäre.
+
+## 3. Feiertage
+
+Gesetzliche Feiertage NRW 2027 (alle berechnet, Ostersonntag 28.3.2027):
+
+| Datum | Feiertag |
+| --- | --- |
+| Fr 1.1. | Neujahr |
+| Fr 26.3. | Karfreitag |
+| Mo 29.3. | Ostermontag |
+| Sa 1.5. | Tag der Arbeit |
+| Do 6.5. | Christi Himmelfahrt |
+| Mo 17.5. | Pfingstmontag |
+| Do 27.5. | Fronleichnam |
+| So 3.10. | Tag der Deutschen Einheit |
+| Mo 1.11. | Allerheiligen |
+| Sa 25.12. | 1. Weihnachtstag |
+| So 26.12. | 2. Weihnachtstag |
+
+Prüfwerte für andere Regionen kommen mit der Umsetzung dazu (z. B. Fronleichnam nicht in Berlin, Reformationstag 31.10. in Niedersachsen, Buß- und Bettag in Sachsen).
+
+### Feiertagsmodus des Teams
+
+Frühdienst Mo–Fr wie in Abschnitt 2 (A, B, C ab 4.1.2027), Ostermontag 29.3.2027:
+
+| Modus | Ergebnis am 29.3. |
+| --- | --- |
+| Feiertagsschichten, keine Feiertagsschicht angelegt | frei, kein Einsatz |
+| Frei | frei, kein Einsatz |
+| Normale Schichten | Frühdienst A (wie an jedem Montag gerechnet) |
+| Pro Schicht, Frühdienst „findet statt“ | Frühdienst A |
+| Pro Schicht, Frühdienst „entfällt“ | kein Frühdienst |
+
+### Feiertagsschichten
+
+**„Andere Schicht“:** Feiertagsbereitschaft 9:00–13:00, gilt für alle Feiertage, wird übernommen von „wer Frühdienst gehabt hätte“:
+
+| Feiertag | Frühdienst hätte | Feiertagsbereitschaft |
+| --- | --- | --- |
+| Mo 29.3. (60 Einsatztage seit 4.1., 60 mod 3 = 0) | A | A |
+| Sa 1.5. (Frühdienst nur Mo–Fr) | niemand | entfällt; wäre sie „wichtig“, ist sie unbesetzt |
+
+**Feiertagsrotation:** Feiertagsbereitschaft, Rotation A, B, gezählt in Feiertagen, Start 1.1.2027, gilt für alle Feiertage (auch am Wochenende):
+
+| Feiertag | Person |
+| --- | --- |
+| 1.1. | A |
+| 26.3. | B |
+| 29.3. | A |
+| 1.5. | B |
+| 6.5. | A |
+| 17.5. | B |
+| 27.5. | A |
+
+**Ausgewählte Feiertage:** Gilt dieselbe Rotation nur für 25.12. und 26.12., ist am 25.12. A und am 26.12. B dran.
+
+**Eigene freie Tage:** Legt die Firma Heiligabend (24.12.) als freien Tag an, zählt er wie ein gesetzlicher Feiertag. Blendet ein Team Fronleichnam aus, ist der 27.5. für dieses Team ein normaler Tag.
+
+## 4. Ausnahmen
+
+Reihenfolge, in der Ausnahmen angewendet werden: **manuelle Änderung → Tausch → Vertretung → Abwesenheit**. Eine Abwesenheit gilt immer für die Person, die nach den vorherigen Schritten eingeteilt ist.
+
+| Fall | Erwartung |
+| --- | --- |
+| A tauscht Mo 4.1. mit B gegen Di 5.1. | 4.1. B, 5.1. A |
+| B übernimmt den Frühdienst von A am 4.1. (Übernahme ohne Gegenleistung) | 4.1. B, 5.1. B (regulär) |
+| A tauscht den 4.1. mit B, B ist am 4.1. im Urlaub | Tausch wird gar nicht angeboten: B ist an dem Tag abwesend |
+| B ist nach einem angenommenen Tausch am 4.1. eingeteilt und meldet sich am 4.1. krank | 4.1. fällt aus (normale Schicht) |
+
+## 5. Abwesenheit und Vertretung
+
+| Fall | Erwartung |
+| --- | --- |
+| A hat am Mo 4.1. Urlaub, Frühdienst ist eine normale Schicht | Einsatz „fällt aus“, keine Vertretung, die Rotation läuft weiter: Di 5.1. B |
+| A hat am Mo 4.1. Urlaub, Frühdienst ist **wichtig** | Einsatz „unbesetzt“, hervorgehoben; Hinweis schon beim Urlaubsantrag |
+| Team-Admin trägt C als Vertretung für den 4.1. ein | 4.1. C mit Vermerk „Vertretung“ |
+| Vertretungsvorschlag für den 4.1. | alle anwesenden Mitglieder ohne anderen Einsatz an dem Tag, hier C (B hat Spätdienst) |
+
+**Urlaubstage:** gezählt werden die Arbeitstage des Teams ohne Feiertage der Team-Region. Die Arbeitstage sind eine Team-Einstellung (Standard Mo–Fr); ein Team, das auch am Wochenende arbeitet, kann z. B. Mo–Sa oder Mo–So einstellen. In den Beispielen gilt der Standard Mo–Fr.
+
+| Urlaub | Urlaubstage |
+| --- | --- |
+| Mo 29.3.–Fr 2.4.2027 | 4 (Ostermontag zählt nicht) |
+| Mo 3.5.–So 9.5.2027 | 4 (Christi Himmelfahrt zählt nicht, Wochenende auch nicht) |
+
+## 6. Aufgaben
+
+**An eine Schicht gebunden:** Wer den Einsatz hat (nach allen Ausnahmen), hat die Aufgabe.
+
+**Rotation über Personen oder Schichten:** wie Abschnitt 2, gezählt in den Tagen, an denen die Aufgabe fällig ist.
+
+**Krankheit:** An jedem Tag einer Krankmeldung geht jede Aufgabe der kranken Person an die **nächste anwesende Person** in der Reihenfolge der Rotation. Bei einer an eine Schicht gebundenen Aufgabe geht sie an die Vertretung, gibt es keine, erscheint sie als „offen“ in der Admin-Übersicht.
+
+Aufgabe „Post holen“, Mo–Fr, Rotation A, B, C, täglich, Start Mo 4.1.2027. B ist krank von Di 5.1. bis Do 7.1.:
+
+| Tag | regulär | mit Krankmeldung |
+| --- | --- | --- |
+| Mo 4.1. | A | A |
+| Di 5.1. | B | C (nächste anwesende Person nach B) |
+| Mi 6.1. | C | C |
+| Do 7.1. | A | A |
+| Fr 8.1. | B | B (wieder gesund) |
+
+Wird die Krankmeldung auf Fr 8.1. verlängert, geht die Aufgabe am 8.1. an C. Wird sie auf Di 5.1. verkürzt, bleibt nur der 5.1. bei C.
+
+**Bestätigung:** Ist „muss bestätigt werden“ eingeschaltet und die Aufgabe am Ende des Tages (23:59 Ortszeit) nicht abgehakt, erscheint sie in der Admin-Übersicht als „nicht bestätigt“.
