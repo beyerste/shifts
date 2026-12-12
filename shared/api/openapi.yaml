@@ -617,6 +617,8 @@ components:
         entries: { type: array, items: { $ref: '#/components/schemas/Entry' } }
         shifts: { type: array, description: nach Anfangszeit sortiert, items: { type: object, properties: { id: { type: string }, name: { type: string }, color: { type: string }, kind: { type: string }, critical: { type: boolean }, startTime: { type: string }, endTime: { type: string } } } }
         people: { type: array, items: { type: object, properties: { id: { type: string }, displayName: { type: string }, color: { type: string } } } }
+        members: { type: array, items: { type: string }, description: 'Eingeplante Mitglieder, alphabetisch; im Plan auch ohne Schicht' }
+        absences: { type: array, items: { type: object, properties: { userId: { type: string }, from: { type: string, format: date }, to: { type: string, format: date }, kind: { enum: [vacation, sick], description: nur für Team-Admins und die Person selbst } } } }
         tasks: { type: array, items: { $ref: '#/components/schemas/PlannedTask' } }
     Task:
       type: object

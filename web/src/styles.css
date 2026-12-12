@@ -217,3 +217,13 @@ label.check { display: flex; gap: 0.5rem; align-items: center; }
 .day-row > .task-list { grid-column: 2; margin-top: 0; padding-left: 0.6rem; border-left: 3px dotted var(--border); }
 @media (max-width: 640px) { .day-row > .task-list { grid-column: 1; } }
 .task-list .check { align-items: center; }
+
+/* Personen im Plan */
+.plan-grid tr.person-row td { font-size: 0.85em; }
+.plan-grid td.person-free { color: var(--muted, #777); background: transparent; }
+.plan-grid td.person-vacation { background: #e6f0fa; color: #1f4f7a; }
+.plan-grid td.person-sick { background: #fbe9e7; color: #8a2b1f; }
+.plan-grid td.person-away { background: #f1f1f1; color: #555; }
+.people-day li { gap: 0.5rem; align-items: center; padding: 0.15rem 0; }
+.people-day li.person-free .muted { font-style: italic; }
+.day-section { margin-top: 1.25rem; }

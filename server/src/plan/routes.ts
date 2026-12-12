@@ -29,10 +29,21 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
   for (const e of plan.entries) for (const id of [e.userId, e.plannedUserId]) if (id) userIds.add(id)
   const tasks = await teamTasks(db, team, from, to)
   for (const t of tasks) for (const id of [t.userId, t.plannedUserId]) if (id) userIds.add(id)
+  // Alle eingeplanten Mitglieder, damit der Plan auch Personen ohne Schicht zeigt
+  const members = (
+    await db.query<{ user_id: string }>(
+      `SELECT m.user_id FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = $1 AND m.is_scheduled ORDER BY lower(u.display_name)`,
+      [team.id],
+    )
+  ).rows.map((r) => r.user_id)
+  for (const id of members) userIds.add(id)
   const { rows } = await db.query<{ id: string; display_name: string; color: string | null }>(
     `SELECT u.id, u.display_name, m.color FROM users u LEFT JOIN team_members m ON m.user_id = u.id AND m.team_id = $2
      WHERE u.id = ANY ($1::uuid[])`,
     [[...userIds], team.id],
+  )
+  const absences = (rules.absences ?? []).map((a) =>
+    admin || a.userId === viewerId ? { userId: a.userId, from: a.from, to: a.to, kind: a.kind } : { userId: a.userId, from: a.from, to: a.to },
   )
   // Art der Abwesenheit (Urlaub, Krankheit) sehen nur Admins und die Person selbst; alle anderen sehen „fällt aus“
   const entries = admin ? plan.entries : plan.entries.map((e) => (e.absence && e.absence.userId !== viewerId ? { ...e, absence: { userId: e.absence.userId } } : e))
@@ -46,6 +57,9 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
       .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name, 'de'))
       .map((s) => ({ id: s.id, name: s.name, color: s.color, kind: s.kind, critical: s.critical, startTime: s.startTime, endTime: s.endTime })),
     people: rows.map((r) => ({ id: r.id, displayName: r.display_name, color: memberColor(r.id, r.color) })),
+    // Eingeplante Mitglieder in alphabetischer Reihenfolge, und ihre Abwesenheiten (Art wie bei den Einsätzen nur für Admins und die Person selbst)
+    members,
+    absences,
     tasks,
   }
 }

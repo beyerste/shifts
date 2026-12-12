@@ -134,6 +134,10 @@ export type TeamPlan = {
   entries: Entry[]
   shifts: { id: string; name: string; color: string; kind: 'regular' | 'holiday'; critical: boolean; startTime: string; endTime: string }[]
   people: { id: string; displayName: string; color: string }[]
+  /** Eingeplante Mitglieder, alphabetisch */
+  members: string[]
+  /** kind nur für Admins und die Person selbst */
+  absences: { userId: string; from: string; to: string; kind?: 'vacation' | 'sick' }[]
   tasks: PlannedTask[]
 }
 
