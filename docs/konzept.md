@@ -79,7 +79,7 @@ Eine Person gehört zu genau **einer Firma**, kann dort aber in **mehreren Teams
 
 Eine Schicht hat:
 
-- Name, Farbe, Start- und Endzeit (darf über Mitternacht gehen), Wochentage
+- Name, Farbe, Start- und Endzeit (darf über Mitternacht gehen), Wochentage (beliebig, auch Samstag und Sonntag)
 - optional Pausen (Dauer oder feste Uhrzeit)
 - Gültig von / bis (Enddatum optional)
 - Besetzung: **fest zugewiesen** (eine Person) oder **Rotation** (eine Rotationsgruppe)
@@ -120,7 +120,7 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Geordnete Liste von Personen und ein Rhythmus: täglich, wöchentlich, alle *n* Tage oder Wochen.
 - Startdatum, ab dem die Reihenfolge gilt.
 - Eine Rotationsgruppe kann mehrere Schichten bedienen. Beispiel: Früh- und Spätdienst nutzen dieselbe Gruppe mit Versatz, damit dieselbe Person nicht beide hat.
-- Tägliche Rotation zählt nur Tage, an denen die Schicht stattfindet (bei Mo–Fr also keine Wochenenden); wöchentliche Rotation zählt Kalenderwochen. Feiertage, Urlaub und Krankheit halten die Rotation nicht an.
+- Tägliche Rotation zählt nur Tage, an denen die Schicht stattfindet (bei einer Mo–So-Schicht jeden Tag, bei einer Mo–Fr-Schicht keine Wochenenden); wöchentliche Rotation zählt Kalenderwochen. Feiertage, Urlaub und Krankheit halten die Rotation nicht an.
 - Änderungen an der Gruppe (Person kommt hinzu oder geht) gelten ab einem Stichtag; die Vergangenheit bleibt unverändert. Ab dem Stichtag geht es mit der Person weiter, die nach der zuletzt eingeteilten kommt.
 
 ### Tausch
@@ -143,6 +143,7 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Jedes Mitglied trägt Urlaub im Kalender ein. Ein Team-Admin gibt ihn frei oder lehnt ihn ab.
 - Ist die Person in mehreren Teams, braucht der Antrag die Freigabe in jedem betroffenen Team.
 - **Hinweis beim Antrag:** Würde eine wichtige Schicht durch den Urlaub unbesetzt, zeigt der Antrag das dem Admin an. Es gibt keine automatische Sperre, der Admin entscheidet.
+- Urlaubstage zählen nach den Arbeitstagen des Teams (Team-Einstellung, Standard Mo–Fr), ohne Feiertage.
 - Freigegebener Urlaub wird im Plan berücksichtigt (siehe [Wie der Plan entsteht](#wie-der-plan-entsteht)).
 
 ### Krankheit
@@ -219,6 +220,7 @@ refresh_tokens       wie bei Pfadra
 
 teams                id, organization_id, name, color, holiday_country?, holiday_subdivision?,
                      holiday_mode ('holiday_shifts' | 'off' | 'regular' | 'per_shift'),
+                     workdays (bitmask, Standard Mo–Fr, für die Urlaubszählung),
                      sick_report_policy
                      ('self_and_admins' | 'members' | 'admins', Standard 'members'),
                      created_at
