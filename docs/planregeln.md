@@ -20,7 +20,7 @@ Alle Beispiele nutzen ein Team in Nordrhein-Westfalen (Feiertagsregion `DE-NW`),
 
 ## 2. Rotation
 
-**Tägliche Rotation** zählt **Einsatztage**: Tage, an denen die Schicht laut Wochentagen stattfinden würde. Wochenenden einer Mo–Fr-Schicht zählen also nicht mit.
+**Tägliche Rotation** zählt **Einsatztage**: Tage, an denen die Schicht laut ihren Wochentagen stattfinden würde. Eine Schicht kann an jedem Wochentag stattfinden, auch am Wochenende. Nur bei einer Schicht, die z. B. nur Mo–Fr stattfindet, zählen Samstag und Sonntag nicht mit.
 
 **Wöchentliche Rotation** zählt **Kalenderwochen** (Montag bis Sonntag) ab der Woche des Startdatums.
 
@@ -44,6 +44,15 @@ Frühdienst Mo–Fr, Rotation A, B, C, täglich, Start Mo 4.1.2027:
 | Sa 9.1., So 10.1. | kein Einsatz |
 | Mo 11.1. | C |
 | Di 12.1. | A |
+
+Pforte **Mo–So** (auch am Wochenende), Rotation A, B, C, täglich, Start Mo 4.1.2027:
+
+| Tag | Person |
+| --- | --- |
+| Fr 8.1. | B |
+| Sa 9.1. | C |
+| So 10.1. | A |
+| Mo 11.1. | B |
 
 Spätdienst Mo–Fr, **dieselbe Rotation mit Versatz 1**:
 
@@ -158,7 +167,7 @@ Reihenfolge, in der Ausnahmen angewendet werden: **manuelle Änderung → Tausch
 | Team-Admin trägt C als Vertretung für den 4.1. ein | 4.1. C mit Vermerk „Vertretung“ |
 | Vertretungsvorschlag für den 4.1. | alle anwesenden Mitglieder ohne anderen Einsatz an dem Tag, hier C (B hat Spätdienst) |
 
-**Urlaubstage:** gezählt werden Montag bis Freitag ohne Feiertage der Team-Region.
+**Urlaubstage:** gezählt werden die Arbeitstage des Teams ohne Feiertage der Team-Region. Die Arbeitstage sind eine Team-Einstellung (Standard Mo–Fr); ein Team, das auch am Wochenende arbeitet, kann z. B. Mo–Sa oder Mo–So einstellen. In den Beispielen gilt der Standard Mo–Fr.
 
 | Urlaub | Urlaubstage |
 | --- | --- |
