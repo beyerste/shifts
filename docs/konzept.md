@@ -135,7 +135,7 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Zuordnung:
   - an **eine Schicht**: wer die Schicht hat, hat die Aufgabe, oder
   - an **eine Rotation**: Die Rotation kann Personen oder Schichten enthalten. Beispiel: „Montag Frühdienst, Dienstag Spätdienst, …“ oder „Anna, Ben, Clara, …“.
-- Mitglieder können eine Aufgabe als erledigt abhaken (Vorschlag, siehe offene Fragen).
+- **Bestätigung pro Aufgabe einstellbar:** Ist sie eingeschaltet, muss die zuständige Person die Aufgabe als erledigt abhaken. Nicht bestätigte Aufgaben erscheinen am Ende des Tages in der Admin-Übersicht. Ist sie aus, wird die Aufgabe nur angezeigt.
 
 ### Urlaub
 
@@ -236,6 +236,7 @@ custom_holidays      id, organization_id, team_id? (leer = ganze Firma), date, n
                      kind ('extra' | 'suppress')
 
 tasks                id, team_id, name, description, weekdays, on_holiday ('skip' | 'run'),
+                     requires_confirmation (bool),
                      valid_from, valid_to,
                      target ('shift' | 'rotation'), shift_id?, rotation_group_id?
 task_completions     task_id, date, user_id, completed_at
@@ -341,5 +342,4 @@ Weil die Software anderen Firmen angeboten wird, gilt die DSGVO von Anfang an:
 
 ## Offene Fragen
 
-1. **Aufgaben abhaken:** Sollen Aufgaben als erledigt markiert werden können, oder reicht die Anzeige?
-2. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
+1. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
