@@ -77,8 +77,7 @@ Eine Schicht hat:
 - Gültig von / bis (Enddatum optional)
 - Besetzung: **fest zugewiesen** (eine Person) oder **Rotation** (eine Rotationsgruppe)
 - Markierung **„wichtig“**: Diese Schicht darf nicht unbesetzt bleiben
-
-Normale Schichten entfallen an Feiertagen immer. Was an Feiertagen passiert, regelt eine eigene **Feiertagsschicht** (siehe nächster Abschnitt).
+- Verhalten an Feiertagen (nur im Team-Modus „pro Schicht“): entfällt oder findet statt
 
 ### Feiertage
 
@@ -86,6 +85,15 @@ Normale Schichten entfallen an Feiertagen immer. Was an Feiertagen passiert, reg
 - Die Firma legt eine Standard-Region fest (Land und Bundesland); ein Team kann eine eigene Region haben, falls es an einem anderen Standort arbeitet.
 - Admins können **eigene freie Tage** ergänzen (z. B. Betriebsruhe, Heiligabend, Rosenmontag) und einzelne gesetzliche Feiertage für ihr Team ausblenden.
 - Feiertage erscheinen in allen Kalenderansichten. Urlaubsanträge zählen Feiertage nicht als Urlaubstage.
+
+**Umgang mit Feiertagen pro Team** (Team-Einstellung, eine von):
+
+| Modus | Bedeutung |
+| --- | --- |
+| **Feiertagsschichten** (Standard) | Normale Schichten entfallen; es gelten die Feiertagsschichten des Teams. Gibt es keine passende, ist der Tag frei. |
+| **Frei** | Normale Schichten entfallen, es wird nicht gearbeitet. |
+| **Normale Schichten** | Feiertage werden nur angezeigt, der Plan läuft wie an jedem anderen Tag. |
+| **Pro Schicht** | Jede normale Schicht hat ihre eigene Einstellung „entfällt“ oder „findet statt“; zusätzlich können Feiertagsschichten gelten. |
 
 ### Feiertagsschichten
 
@@ -161,7 +169,7 @@ Nicht Teil der ersten Etappen, aber im Datenmodell berücksichtigt:
 
 Der Plan wird **nicht** für Monate im Voraus als fertige Tabelle gespeichert. Gespeichert werden nur die **Regeln** (Schichten, Rotationen, Aufgaben) und die **Ausnahmen** (Tausch, Abwesenheit, manuelle Änderung). Für einen Zeitraum berechnet die API den Plan so:
 
-1. Für jeden Tag alle gültigen Schichten bestimmen (Wochentag, gültig von/bis). An einem Feiertag der Team-Region entfallen alle normalen Schichten; stattdessen gelten die Feiertagsschichten, die für diesen Feiertag arbeiten.
+1. Für jeden Tag alle gültigen Schichten bestimmen (Wochentag, gültig von/bis). An einem Feiertag der Team-Region entscheidet der Feiertagsmodus des Teams, welche normalen Schichten entfallen und welche Feiertagsschichten gelten.
 2. Besetzung bestimmen:
    - fest zugewiesen: die Person
    - Rotation: Position = (Anzahl Perioden seit Startdatum + Versatz der Schicht) mod Anzahl Personen
@@ -192,6 +200,7 @@ invitations          id, organization_id, team_id?, email, role, token_hash, exp
 refresh_tokens       wie bei Pfadra
 
 teams                id, organization_id, name, color, holiday_country?, holiday_subdivision?,
+                     holiday_mode ('holiday_shifts' | 'off' | 'regular' | 'per_shift'),
                      sick_report_policy
                      ('self_and_admins' | 'members' | 'admins', Standard 'members'),
                      created_at
@@ -199,7 +208,7 @@ team_members         team_id, user_id, is_admin, is_scheduled, joined_at, left_a
 
 shifts               id, team_id, name, color, start_time, end_time, weekdays (bitmask),
                      breaks (jsonb), valid_from, valid_to, is_critical,
-                     kind ('regular' | 'holiday'),
+                     kind ('regular' | 'holiday'), on_holiday ('skip' | 'run', nur bei 'per_shift'),
                      holiday_scope ('all' | 'selected'), holiday_works (bool),
                      assignment ('fixed' | 'rotation' | 'shift'), user_id?, rotation_group_id?,
                      source_shift_id?, rotation_offset
