@@ -206,3 +206,14 @@ button.timeline-bar { cursor: pointer; }
 .swap-inbox { margin-bottom: 1rem; }
 .swap-history li { padding: 0.2rem 0; }
 label.check { display: flex; gap: 0.5rem; align-items: center; }
+
+/* Aufgaben */
+.task-list { margin: 0.35rem 0 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.task-list li { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.task-check { display: inline-flex; align-items: center; gap: 0.25rem; }
+.plan-grid tr.task-head th { text-align: left; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted, #666); padding-top: 0.8rem; background: transparent; }
+.plan-grid tr.task-row td { font-size: 0.85em; }
+.order-list { margin: 0; padding-left: 1.4rem; }
+.day-row > .task-list { grid-column: 2; margin-top: 0; padding-left: 0.6rem; border-left: 3px dotted var(--border); }
+@media (max-width: 640px) { .day-row > .task-list { grid-column: 1; } }
+.task-list .check { align-items: center; }

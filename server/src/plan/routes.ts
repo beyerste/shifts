@@ -8,6 +8,7 @@ import { createPlanner, coverCandidates, type Entry } from './engine.ts'
 import { loadTeamRules, teamRegion } from './load.ts'
 import { memberColor } from '../teams/colors.ts'
 import { notify } from '../notify/notify.ts'
+import { teamTasks } from '../tasks/routes.ts'
 
 /** Höchstens etwas mehr als ein Jahr auf einmal */
 const MAX_DAYS = 400
@@ -26,6 +27,8 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
   const plan = createPlanner(rules).plan(from, to)
   const userIds = new Set<string>()
   for (const e of plan.entries) for (const id of [e.userId, e.plannedUserId]) if (id) userIds.add(id)
+  const tasks = await teamTasks(db, team, from, to)
+  for (const t of tasks) for (const id of [t.userId, t.plannedUserId]) if (id) userIds.add(id)
   const { rows } = await db.query<{ id: string; display_name: string; color: string | null }>(
     `SELECT u.id, u.display_name, m.color FROM users u LEFT JOIN team_members m ON m.user_id = u.id AND m.team_id = $2
      WHERE u.id = ANY ($1::uuid[])`,
@@ -43,6 +46,7 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
       .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name, 'de'))
       .map((s) => ({ id: s.id, name: s.name, color: s.color, kind: s.kind, critical: s.critical, startTime: s.startTime, endTime: s.endTime })),
     people: rows.map((r) => ({ id: r.id, displayName: r.display_name, color: memberColor(r.id, r.color) })),
+    tasks,
   }
 }
 
@@ -96,10 +100,12 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
       [actor.userId],
     )).rows
     const entries = []
+    const tasks = []
     const holidays: Record<string, unknown[]> = {}
     for (const team of teams) {
       const plan = await teamPlan(app, team, from, to, true)
       holidays[team.id] = plan.holidays
+      for (const t of plan.tasks) if (t.userId === actor.userId) tasks.push({ ...t, teamId: team.id, teamName: team.name })
       for (const e of plan.entries) {
         if (e.userId !== actor.userId && e.plannedUserId !== actor.userId) continue
         const shift = plan.shifts.find((s) => s.id === e.shiftId)!
@@ -107,7 +113,8 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
       }
     }
     entries.sort((a, b) => a.start.localeCompare(b.start))
-    return { from, to, entries, holidays, teams: teams.map((t) => ({ id: t.id, name: t.name, color: t.color })) }
+    tasks.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'de'))
+    return { from, to, entries, tasks, holidays, teams: teams.map((t) => ({ id: t.id, name: t.name, color: t.color })) }
   })
 
   /** Manuelle Änderung eines Einsatzes durch Team-Admins (userId null = niemand) */

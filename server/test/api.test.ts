@@ -532,6 +532,67 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.equal(mine[0].message, 'Arzttermin')
   })
 
+  test('Aufgaben: Rotation, Neuverteilung bei Krankheit, Abhaken', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const ben = await joinTeam(org.id, team.id, admin, 'ben@muster.de', 'Ben')
+    const cem = await joinTeam(org.id, team.id, admin, 'cem@muster.de', 'Cem')
+    const group = ok(await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'Post', unit: 'day', startDate: '2027-01-04', userIds: [anna.id, ben.id, cem.id] }, admin), 201)
+    const frueh = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Frühdienst', startTime: '06:00', endTime: '14:00', weekdays: 31, validFrom: '2026-01-05', assignment: 'fixed', userId: ben.id,
+    }, admin), 201)
+
+    // Nur Admins legen Aufgaben an; Rotationsgruppe und Schicht müssen zum Team gehören
+    const post = { name: 'Post holen', weekdays: 31, validFrom: '2027-01-04', target: 'rotation', rotationGroupId: group.id }
+    assert.equal((await request('POST', `/v1/teams/${team.id}/tasks`, post, anna.token)).statusCode, 403)
+    assert.equal((await request('POST', `/v1/teams/${team.id}/tasks`, { ...post, rotationGroupId: undefined }, admin)).statusCode, 400)
+    const task = ok(await request('POST', `/v1/teams/${team.id}/tasks`, post, admin), 201)
+    assert.equal(task.requiresConfirmation, false)
+
+    // Prüfwerte aus den Planregeln: B krank Di–Do
+    const names = async (from = '2027-01-04', to = '2027-01-08') => {
+      const plan = ok(await request('GET', `/v1/teams/${team.id}/plan?from=${from}&to=${to}`, undefined, anna.token))
+      return plan.tasks.filter((t: any) => t.taskId === task.id).map((t: any) => plan.people.find((p: any) => p.id === t.userId)?.displayName ?? null)
+    }
+    assert.deepEqual(await names(), ['Anna', 'Ben', 'Cem', 'Anna', 'Ben'])
+    const sick = ok(await request('POST', '/v1/absences/sick', { userId: ben.id, from: '2027-01-05', to: '2027-01-07' }, cem.token), 201)
+    assert.deepEqual(await names(), ['Anna', 'Cem', 'Cem', 'Anna', 'Ben'])
+    ok(await request('PATCH', `/v1/absences/${sick.id}`, { to: '2027-01-08' }, cem.token))
+    assert.deepEqual(await names(), ['Anna', 'Cem', 'Cem', 'Anna', 'Cem'])
+    ok(await request('PATCH', `/v1/absences/${sick.id}`, { to: '2027-01-05' }, cem.token))
+    assert.deepEqual(await names(), ['Anna', 'Cem', 'Cem', 'Anna', 'Ben'])
+    // Eigene Aufgaben in „Meine Schichten“
+    const mine = ok(await request('GET', '/v1/me/plan?from=2027-01-04&to=2027-01-08', undefined, cem.token))
+    assert.deepEqual(mine.tasks.map((t: any) => [t.date, t.name, t.reassigned ?? false]), [['2027-01-05', 'Post holen', true], ['2027-01-06', 'Post holen', false]])
+
+    // Aufgabe an der Schicht, mit Bestätigung, seit Anfang 2026: abhaken bis heute, nicht in der Zukunft
+    const check = ok(await request('POST', `/v1/teams/${team.id}/tasks`, {
+      name: 'Kasse prüfen', weekdays: 127, validFrom: '2026-01-05', onHoliday: 'run', target: 'shift', shiftId: frueh.id, requiresConfirmation: true,
+    }, admin), 201)
+    const due = ok(await request('GET', `/v1/teams/${team.id}/tasks/unconfirmed?days=60`, undefined, admin)).filter((t: any) => t.taskId === check.id)
+    assert.ok(due.length > 30)
+    assert.equal(due[0].userId, ben.id)
+    const day = due[0].date
+    assert.equal((await request('PUT', `/v1/tasks/${check.id}/completions/${day}`, undefined, anna.token)).statusCode, 403)
+    assert.equal((await request('PUT', `/v1/tasks/${check.id}/completions/${day}`, undefined, ben.token)).statusCode, 204)
+    assert.equal((await request('PUT', `/v1/tasks/${check.id}/completions/2027-06-01`, undefined, ben.token)).statusCode, 400)
+    const after = ok(await request('GET', `/v1/teams/${team.id}/tasks/unconfirmed?days=60`, undefined, admin)).filter((t: any) => t.taskId === check.id)
+    assert.equal(after.length, due.length - 1)
+    assert.equal((await request('GET', `/v1/teams/${team.id}/tasks/unconfirmed`, undefined, ben.token)).statusCode, 403)
+    // Rückgängig durch Admin
+    assert.equal((await request('DELETE', `/v1/tasks/${check.id}/completions/${day}`, undefined, admin)).statusCode, 204)
+
+    // Ändern, beenden, löschen; Schicht ab Stichtag geändert: Aufgabe hängt an der neuen Fassung
+    assert.equal(ok(await request('PATCH', `/v1/tasks/${task.id}`, { requiresConfirmation: true }, admin)).requiresConfirmation, true)
+    const changed = ok(await request('PATCH', `/v1/shifts/${frueh.id}`, { startTime: '07:00', effectiveFrom: '2027-02-01' }, admin))
+    assert.equal(ok(await request('GET', `/v1/teams/${team.id}/tasks`, undefined, anna.token)).find((t: any) => t.id === check.id).shiftId, changed.id)
+    assert.equal((await request('DELETE', `/v1/tasks/${task.id}?from=2027-01-06`, undefined, admin)).statusCode, 204)
+    assert.deepEqual(await names(), ['Anna', 'Cem'])
+    assert.equal((await request('DELETE', `/v1/tasks/${task.id}`, undefined, admin)).statusCode, 204)
+    assert.equal(ok(await request('GET', `/v1/teams/${team.id}/tasks`, undefined, anna.token)).length, 1)
+  })
+
   test('Eigene freie Tage und Feiertage des Teams', async () => {
     const { org, admin } = await company()
     const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Büro' }, admin), 201)

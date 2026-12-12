@@ -148,7 +148,13 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Zuordnung:
   - an **eine Schicht**: wer die Schicht hat, hat die Aufgabe, oder
   - an **eine Rotation**: Die Rotation kann Personen oder Schichten enthalten. Beispiel: „Montag Frühdienst, Dienstag Spätdienst, …“ oder „Anna, Ben, Clara, …“.
-- **Bestätigung pro Aufgabe einstellbar:** Ist sie eingeschaltet, muss die zuständige Person die Aufgabe als erledigt abhaken. Nicht bestätigte Aufgaben erscheinen am Ende des Tages in der Admin-Übersicht. Ist sie aus, wird die Aufgabe nur angezeigt.
+- Wer zuständig ist, berechnet die API wie den Plan, gespeichert werden nur die Regeln und die Haken:
+  - **Rotation von Personen:** wechselt an jedem Tag, an dem die Aufgabe fällig ist. Ist die Person abwesend, übernimmt die nächste anwesende Person der Gruppe (als „Vertretung“ markiert).
+  - **Schicht:** Hat die Schicht eine Vertretung, hat diese die Aufgabe; fällt die Schicht ohne Vertretung aus, bleibt die Aufgabe offen.
+  - **Rotation von Schichten:** an jedem fälligen Tag die nächste Schicht der Reihenfolge; wer diese Schicht hat, hat die Aufgabe.
+  - An Feiertagen entfällt eine Aufgabe, außer „auch an Feiertagen“ ist eingeschaltet.
+- Wird eine Schicht ab einem Stichtag geändert, hängen ihre Aufgaben an der neuen Fassung.
+- **Bestätigung pro Aufgabe einstellbar:** Ist sie eingeschaltet, muss die zuständige Person die Aufgabe als erledigt abhaken. Abhaken kann die zuständige Person oder ein Team-Admin, frühestens am Tag selbst. Nicht bestätigte Aufgaben der letzten 14 Tage erscheinen im Reiter „Aufgaben“ der Team-Verwaltung. Ist sie aus, wird die Aufgabe nur angezeigt.
 
 ### Urlaub
 
