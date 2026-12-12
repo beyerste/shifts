@@ -144,6 +144,12 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Alle Team-Admins bekommen sofort eine **Nachricht, dass die Planung geprüft werden muss**, besonders bei wichtigen Schichten.
 - Die Person kann sich gesund melden; ein Admin kann eine Krankmeldung zurücknehmen.
 
+### Vertretungen
+
+- Vertretungen gibt es **nur für wichtige Schichten**, und nur ein Team-Admin trägt sie ein.
+- Fällt eine wichtige Schicht durch Urlaub oder Krankheit aus, sehen die Admins sie als unbesetzt (Admin-Übersicht und Nachricht) und wählen eine Vertretung aus den vorgeschlagenen Personen.
+- Die Vertretung bekommt eine Benachrichtigung; der Einsatz erscheint in ihren Schichten mit dem Vermerk „Vertretung“.
+
 ### Ansichten
 
 - **Meine Schichten:** Liste und Kalender der eigenen Einsätze über alle Teams, mit Aufgaben.
@@ -177,7 +183,9 @@ Der Plan wird **nicht** für Monate im Voraus als fertige Tabelle gespeichert. G
    - Feiertagsschicht mit „andere Schicht“: die Person, die die angegebene Schicht an diesem Tag ohne Feiertag gehabt hätte (vor Ausnahmen)
    - Feiertagsrotation: Position = (Anzahl Feiertage seit Startdatum, für die die Schicht gilt) mod Anzahl Personen
 3. Ausnahmen anwenden, in dieser Reihenfolge: manuelle Änderung, Tausch, Abwesenheit (Urlaub, Krankheit).
-4. Ist die Person abwesend und es gibt keine Vertretung, ist der Einsatz **unbesetzt**. Bei einer wichtigen Schicht wird er hervorgehoben.
+4. Ist die Person abwesend, rückt niemand automatisch nach:
+   - normale Schicht: Der Einsatz **fällt aus**, ohne Vertretung.
+   - wichtige Schicht: Der Einsatz ist **unbesetzt** und wird hervorgehoben, bis ein Team-Admin eine **Vertretung** einträgt. Die Seite schlägt dafür Personen vor, die an dem Tag da sind und keine überschneidende Schicht haben.
 5. Aufgaben den Einsätzen bzw. Personen zuordnen; bei Krankheit am aktuellen Tag neu verteilen.
 
 Vorteile: Änderungen an Regeln wirken sofort, ohne dass Daten neu erzeugt werden müssen, und der Plan ist beliebig weit in die Zukunft sichtbar. Damit die Vergangenheit stabil bleibt, gelten Regeländerungen immer erst ab einem Stichtag (alte Fassung bekommt ein Enddatum, neue Fassung ein Startdatum).
@@ -326,9 +334,8 @@ Weil die Software anderen Firmen angeboten wird, gilt die DSGVO von Anfang an:
 
 ## Offene Fragen
 
-1. **Vertretung bei Urlaub:** Bleibt ein Rotationseinsatz bei Urlaub einfach unbesetzt (Admin plant von Hand), oder soll die Rotation die nächste Person nachrücken lassen? Vorschlag: unbesetzt lassen, Admin bekommt einen Vorschlag mit freien Personen.
-2. **Krankmeldung über mehrere Tage:** Sollen auch Aufgaben künftiger Tage neu verteilt werden, oder wirklich nur die des aktuellen Tages (wie in Issue #1)?
-3. **Aufgaben abhaken:** Sollen Aufgaben als erledigt markiert werden können, oder reicht die Anzeige?
-4. **Push auf Android:** Firebase Cloud Messaging ist der übliche Weg, schickt aber Daten über Google. Ist das in Ordnung, oder lieber nur E-Mail plus App-interne Hinweise?
-5. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
-6. **Sprachen:** Nur Deutsch, oder von Anfang an Deutsch und Englisch?
+1. **Krankmeldung über mehrere Tage:** Sollen auch Aufgaben künftiger Tage neu verteilt werden, oder wirklich nur die des aktuellen Tages (wie in Issue #1)?
+2. **Aufgaben abhaken:** Sollen Aufgaben als erledigt markiert werden können, oder reicht die Anzeige?
+3. **Push auf Android:** Firebase Cloud Messaging ist der übliche Weg, schickt aber Daten über Google. Ist das in Ordnung, oder lieber nur E-Mail plus App-interne Hinweise?
+4. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
+5. **Sprachen:** Nur Deutsch, oder von Anfang an Deutsch und Englisch?
