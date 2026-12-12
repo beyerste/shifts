@@ -77,7 +77,8 @@ Eine Schicht hat:
 - Gültig von / bis (Enddatum optional)
 - Besetzung: **fest zugewiesen** (eine Person) oder **Rotation** (eine Rotationsgruppe)
 - Markierung **„wichtig“**: Diese Schicht darf nicht unbesetzt bleiben
-- Verhalten an **Feiertagen**: entfällt (Standard) oder findet statt
+
+Normale Schichten entfallen an Feiertagen immer. Was an Feiertagen passiert, regelt eine eigene **Feiertagsschicht** (siehe nächster Abschnitt).
 
 ### Feiertage
 
@@ -85,6 +86,19 @@ Eine Schicht hat:
 - Die Firma legt eine Standard-Region fest (Land und Bundesland); ein Team kann eine eigene Region haben, falls es an einem anderen Standort arbeitet.
 - Admins können **eigene freie Tage** ergänzen (z. B. Betriebsruhe, Heiligabend, Rosenmontag) und einzelne gesetzliche Feiertage für ihr Team ausblenden.
 - Feiertage erscheinen in allen Kalenderansichten. Urlaubsanträge zählen Feiertage nicht als Urlaubstage.
+
+### Feiertagsschichten
+
+Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ein Team kann mehrere haben, z. B. „Feiertagsbereitschaft“ und „Feiertags-Frühdienst“.
+
+- **Gilt für:** alle Feiertage oder nur ausgewählte (z. B. nur Weihnachten und Ostern, eigene freie Tage eingeschlossen).
+- **Wird gearbeitet?** Nein: Der Tag ist frei, es entsteht kein Einsatz. Ja: Die Feiertagsschicht hat eigene Zeiten und Pausen und kann als „wichtig“ markiert werden.
+- **Wer übernimmt sie**, eine von drei Möglichkeiten:
+  - eine **feste Person**,
+  - eine **Rotationsgruppe** (eigene Reihenfolge nur für Feiertage, gezählt in Feiertagen statt in Tagen oder Wochen),
+  - eine **andere Schicht:** wer an diesem Tag regulär diese Schicht gehabt hätte, übernimmt die Feiertagsschicht. Beispiel: Wer laut Rotation am Ostermontag Frühdienst hätte, macht die Feiertagsbereitschaft.
+- Ohne passende Feiertagsschicht ist ein Feiertag für das Team frei.
+- Tausch, Urlaub und Krankheit wirken auf Feiertagseinsätze genauso wie auf normale Einsätze.
 
 ### Rotationsgruppen
 
@@ -147,10 +161,12 @@ Nicht Teil der ersten Etappen, aber im Datenmodell berücksichtigt:
 
 Der Plan wird **nicht** für Monate im Voraus als fertige Tabelle gespeichert. Gespeichert werden nur die **Regeln** (Schichten, Rotationen, Aufgaben) und die **Ausnahmen** (Tausch, Abwesenheit, manuelle Änderung). Für einen Zeitraum berechnet die API den Plan so:
 
-1. Für jeden Tag alle gültigen Schichten bestimmen (Wochentag, gültig von/bis). An einem Feiertag der Team-Region entfallen Schichten mit „entfällt an Feiertagen“.
+1. Für jeden Tag alle gültigen Schichten bestimmen (Wochentag, gültig von/bis). An einem Feiertag der Team-Region entfallen alle normalen Schichten; stattdessen gelten die Feiertagsschichten, die für diesen Feiertag arbeiten.
 2. Besetzung bestimmen:
    - fest zugewiesen: die Person
    - Rotation: Position = (Anzahl Perioden seit Startdatum + Versatz der Schicht) mod Anzahl Personen
+   - Feiertagsschicht mit „andere Schicht“: die Person, die die angegebene Schicht an diesem Tag ohne Feiertag gehabt hätte (vor Ausnahmen)
+   - Feiertagsrotation: Position = (Anzahl Feiertage seit Startdatum, für die die Schicht gilt) mod Anzahl Personen
 3. Ausnahmen anwenden, in dieser Reihenfolge: manuelle Änderung, Tausch, Abwesenheit (Urlaub, Krankheit).
 4. Ist die Person abwesend und es gibt keine Vertretung, ist der Einsatz **unbesetzt**. Bei einer wichtigen Schicht wird er hervorgehoben.
 5. Aufgaben den Einsätzen bzw. Personen zuordnen; bei Krankheit am aktuellen Tag neu verteilen.
@@ -182,16 +198,20 @@ teams                id, organization_id, name, color, holiday_country?, holiday
 team_members         team_id, user_id, is_admin, is_scheduled, joined_at, left_at
 
 shifts               id, team_id, name, color, start_time, end_time, weekdays (bitmask),
-                     breaks (jsonb), valid_from, valid_to, is_critical, on_holiday ('skip' | 'run'),
-                     assignment ('fixed' | 'rotation'), user_id?, rotation_group_id?,
-                     rotation_offset
-rotation_groups      id, team_id, name, period_unit ('day' | 'week'), period_length, start_date
+                     breaks (jsonb), valid_from, valid_to, is_critical,
+                     kind ('regular' | 'holiday'),
+                     holiday_scope ('all' | 'selected'), holiday_works (bool),
+                     assignment ('fixed' | 'rotation' | 'shift'), user_id?, rotation_group_id?,
+                     source_shift_id?, rotation_offset
+shift_holidays       shift_id, holiday_key (z. B. 'easter_monday') oder custom_holiday_id
+rotation_groups      id, team_id, name, period_unit ('day' | 'week' | 'holiday'), period_length, start_date
 rotation_entries     rotation_group_id, position, user_id? | shift_id?, valid_from, valid_to
 
 custom_holidays      id, organization_id, team_id? (leer = ganze Firma), date, name,
                      kind ('extra' | 'suppress')
 
-tasks                id, team_id, name, description, weekdays, on_holiday, valid_from, valid_to,
+tasks                id, team_id, name, description, weekdays, on_holiday ('skip' | 'run'),
+                     valid_from, valid_to,
                      target ('shift' | 'rotation'), shift_id?, rotation_group_id?
 task_completions     task_id, date, user_id, completed_at
 
