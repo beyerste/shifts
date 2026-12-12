@@ -148,6 +148,7 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 
 - **Meine Schichten:** Liste und Kalender der eigenen Einsätze über alle Teams, mit Aufgaben.
 - **Team-Übersicht:** Wochen- und Monatsansicht aller Einsätze, Abwesenheiten und unbesetzten Schichten.
+- **Blick in die Zukunft:** In jeder Ansicht lässt sich ein beliebiges Datum wählen, auch Monate oder Jahre voraus. Gezeigt wird der Stand nach heutigem Wissen (Regeln, Feiertage, bekannte Tausche und Abwesenheiten); spätere Änderungen sind darin natürlich nicht enthalten.
 - **Admin-Übersicht:** offene Urlaubsanträge, Krankmeldungen, unbesetzte wichtige Schichten.
 
 ### Benachrichtigungen
