@@ -217,6 +217,10 @@ paths:
   /v1/tasks/{id}/completions/{date}:
     put: { summary: 'Abhaken (zuständige Person oder Team-Admins; nicht in der Zukunft)', parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: date, in: path, required: true, schema: { type: string, format: date } }], responses: { '204': { description: OK }, '403': { $ref: '#/components/responses/Problem' } } }
     delete: { summary: Haken entfernen, parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: date, in: path, required: true, schema: { type: string, format: date } }], responses: { '204': { description: OK } } }
+  /v1/me/export:
+    get:
+      summary: 'Datenexport (DSGVO): alle zur eigenen Person gespeicherten Daten als JSON-Datei'
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: object } } } } }
   /v1/me/identities/microsoft:
     delete: { responses: { '204': { description: Verbindung gelöst }, '409': { $ref: '#/components/responses/Problem' } } }
   /v1/me/plan:
@@ -445,6 +449,7 @@ components:
         holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }
         colorPrimary: { $ref: '#/components/schemas/Color' }
         colorAccent: { $ref: '#/components/schemas/Color' }
+        absenceRetentionMonths: { type: [integer, 'null'], minimum: 1, maximum: 120, description: 'Löschfrist für beendete Abwesenheiten in Monaten, null = nie' }
         logos: { type: array, items: { enum: [light, dark] } }
         blocked: { type: boolean }
         createdAt: { type: string, format: date-time }

@@ -13,6 +13,7 @@ import type { Mail } from '../src/mail.ts'
 import { hashPassword } from '../src/auth/passwords.ts'
 import type { MicrosoftIdentity } from '../src/auth/microsoft.ts'
 import { processEmailQueue, scheduleUnstaffed, scheduleUpcoming } from '../src/notify/notify.ts'
+import { applyRetention } from '../src/privacy/routes.ts'
 
 const url = process.env.SHIFTS_TEST_DATABASE_URL
 const PASSWORD = 'Schichtplan-123'
@@ -591,6 +592,54 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.deepEqual(await names(), ['Anna', 'Cem'])
     assert.equal((await request('DELETE', `/v1/tasks/${task.id}`, undefined, admin)).statusCode, 204)
     assert.equal(ok(await request('GET', `/v1/teams/${team.id}/tasks`, undefined, anna.token)).length, 1)
+  })
+
+  test('Datenschutz: Datenexport, Löschfrist für Abwesenheiten, Protokoll, Person entfernen', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const ben = await joinTeam(org.id, team.id, admin, 'ben@muster.de', 'Ben')
+    ok(await request('POST', `/v1/teams/${team.id}/members`, { userId: (await request('GET', '/v1/me', undefined, admin)).json().user.id, admin: true, scheduled: false }, admin), 204)
+    ok(await request('POST', '/v1/absences/sick', { userId: anna.id, from: '2026-01-05', to: '2026-01-07' }, ben.token), 201)
+    ok(await request('POST', '/v1/me/absences', { kind: 'vacation', from: '2027-08-02', to: '2027-08-06', note: 'Sommer' }, anna.token), 201)
+
+    // Export: alles zur eigenen Person, nichts von anderen
+    const response = await request('GET', '/v1/me/export', undefined, anna.token)
+    assert.match(String(response.headers['content-disposition']), /attachment; filename="shifts-export-/)
+    const data = ok(response)
+    assert.equal(data.account.displayName, 'Anna')
+    assert.equal(data.organization.name, org.name)
+    assert.deepEqual(data.teams.map((t: any) => t.team), ['Leitstelle'])
+    assert.deepEqual(data.absences.map((a: any) => [a.kind, a.from]), [['sick', '2026-01-05'], ['vacation', '2027-08-02']])
+    assert.equal(data.absences[1].note, 'Sommer')
+    assert.ok(Array.isArray(data.notifications) && Array.isArray(data.swaps) && Array.isArray(data.sessions))
+    assert.equal(JSON.stringify(data).includes('ben@muster.de'), false)
+    assert.equal((await request('GET', '/v1/me/export')).statusCode, 401)
+
+    // Löschfrist: Standard 24 Monate; nur Firmen-Admins dürfen sie ändern
+    assert.equal(ok(await request('GET', `/v1/organizations/${org.id}`, undefined, admin)).absenceRetentionMonths, 24)
+    assert.equal((await request('PATCH', `/v1/organizations/${org.id}`, { absenceRetentionMonths: 6 }, anna.token)).statusCode, 403)
+    assert.equal((await request('PATCH', `/v1/organizations/${org.id}`, { absenceRetentionMonths: 0 }, admin)).statusCode, 400)
+    assert.equal(ok(await request('PATCH', `/v1/organizations/${org.id}`, { absenceRetentionMonths: 6 }, admin)).absenceRetentionMonths, 6)
+    // Mitte 2026: Krankmeldung vom Januar ist jünger als 6 Monate, im August älter
+    assert.equal((await applyRetention(db, new Date('2026-07-06T12:00:00Z'))).absences, 0)
+    assert.equal((await applyRetention(db, new Date('2026-07-08T12:00:00Z'))).absences, 1)
+    assert.deepEqual(ok(await request('GET', '/v1/me/absences', undefined, anna.token)).map((a: any) => a.kind), ['vacation'])
+    // Alte Benachrichtigungen verschwinden nach 180 Tagen
+    assert.equal((await applyRetention(db, new Date(Date.now() + 179 * 86400_000))).notifications, 0)
+    assert.ok((await applyRetention(db, new Date(Date.now() + 181 * 86400_000))).notifications >= 1)
+    // Ohne Frist bleibt alles
+    ok(await request('PATCH', `/v1/organizations/${org.id}`, { absenceRetentionMonths: null }, admin))
+    assert.equal((await applyRetention(db, new Date('2035-01-01T00:00:00Z'))).absences, 0)
+
+    // Protokoll: die Änderung der Frist ist nachvollziehbar
+    const log = ok(await request('GET', `/v1/organizations/${org.id}/audit`, undefined, admin))
+    assert.ok(log.some((e: any) => e.entity === 'organization' && e.data?.absenceRetentionMonths === 6))
+
+    // Person entfernen: Abwesenheiten und Mitgliedschaften sind weg
+    assert.equal((await request('DELETE', `/v1/organizations/${org.id}/users/${anna.id}`, undefined, admin)).statusCode, 204)
+    assert.equal(Number((await db.query('SELECT count(*) FROM absences WHERE user_id = $1', [anna.id])).rows[0].count), 0)
+    assert.equal(Number((await db.query('SELECT count(*) FROM team_members WHERE user_id = $1', [anna.id])).rows[0].count), 0)
   })
 
   test('Eigene freie Tage und Feiertage des Teams', async () => {
