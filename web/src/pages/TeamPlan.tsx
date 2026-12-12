@@ -50,9 +50,13 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
     const away = (plan.data?.absences ?? []).find((a) => a.userId === userId && a.from <= date && a.to >= date)
     return { reason: away ? (away.kind ?? 'away') : 'free' } as const
   }
-  // Nur Personen ohne Schicht: in der Woche/im Monat alle, die an mindestens einem Tag keine haben; am Tag alle ohne Schicht an diesem Tag
-  const freeMembers = (plan.data?.members ?? []).filter((id) => range.some((d) => !personDay(id, d).shifts))
-  const freeToday = (plan.data?.members ?? []).filter((id) => !personDay(id, anchor).shifts)
+  // Nur abwesende Personen (Urlaub, krank): in der Woche/im Monat alle, die an mindestens einem Tag abwesend sind
+  const isAway = (id: string, d: string) => {
+    const x = personDay(id, d)
+    return !x.shifts && x.reason !== 'free'
+  }
+  const freeMembers = (plan.data?.members ?? []).filter((id) => range.some((d) => isAway(id, d)))
+  const freeToday = (plan.data?.members ?? []).filter((id) => isAway(id, anchor))
   const taskCell = new Map<string, PlannedTask>()
   const taskRows = new Map<string, string>()
   for (const x of plan.data?.tasks ?? []) {
@@ -213,11 +217,11 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                   </th>
                   {range.map((d) => {
                     const x = personDay(userId, d)
-                    if (x.shifts) return <td key={d} className="empty" />
+                    if (x.shifts || x.reason === 'free') return <td key={d} className="empty" />
                     const label = t(`plan.reasonOf.${x.reason}`)
                     return (
                       <td key={d} className={`slot person-${x.reason}`} title={label}>
-                        {view === 'week' ? label : x.reason === 'free' ? '' : t(`plan.reasonShort.${x.reason}`)}
+                        {view === 'week' ? label : t(`plan.reasonShort.${x.reason}`)}
                       </td>
                     )
                   })}
