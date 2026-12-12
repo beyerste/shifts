@@ -6,7 +6,8 @@ import { localized, useI18n } from '../i18n'
 import { Link } from '../router'
 import { useApp } from '../state'
 import { DayTimeline } from './DayTimeline'
-import type { Entry, Member, Team, TeamPlan } from '../types'
+import { SickDialog } from './Absences'
+import type { CoverCandidate, Entry, Member, Team, TeamPlan } from '../types'
 
 type View = 'day' | 'week' | 'month'
 
@@ -22,6 +23,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
   const members = useLoad(() => get<Member[]>(`/v1/teams/${teamId}/members`), [teamId])
   const plan = useLoad(() => get<TeamPlan>(`/v1/teams/${teamId}/plan?from=${from}&to=${to}`), [teamId, from, to])
   const [editing, setEditing] = useState<Entry>()
+  const [sick, setSick] = useState(false)
 
   if (team.error) return <ErrorMessage error={team.error} />
   if (!team.data) return <Loading />
@@ -67,6 +69,11 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
         <button type="button" className="link" onClick={() => setAnchor(todayIso())}>
           {t('common.today')}
         </button>
+        {admin || team.data.sickReportPolicy !== 'admins' ? (
+          <button type="button" className="secondary push-right" onClick={() => setSick(true)}>
+            {t('absence.reportSick')}
+          </button>
+        ) : null}
       </div>
       {admin && openCritical.length ? (
         <p className="notice warn">{t('plan.openCritical', { count: openCritical.length })}</p>
@@ -147,6 +154,20 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
         <li><span className="slot-sample changed" /> {t('plan.legend.changed')}</li>
         <li><span className="slot-sample alert" /> {t('plan.legend.alert')}</li>
       </ul>
+      {sick ? (
+        <SickDialog
+          people={
+            admin || team.data.sickReportPolicy === 'members'
+              ? (members.data ?? []).filter((m) => !m.placeholder).map((m) => ({ userId: m.userId, displayName: m.displayName }))
+              : undefined
+          }
+          onClose={() => setSick(false)}
+          onSaved={() => {
+            setSick(false)
+            plan.reload()
+          }}
+        />
+      ) : null}
       {editing && admin ? (
         <AssignDialog
           teamId={teamId}
@@ -196,6 +217,22 @@ function AssignDialog(props: { teamId: string; entry: Entry; members: Member[]; 
       props.onSaved()
     })
   const absent = entry.absence?.userId
+  // Fällt eine wichtige Schicht durch Abwesenheit aus, trägt der Admin eine Vertretung ein
+  const coverMode = entry.critical && (!!absent || entry.reason === 'cover')
+  const candidates = useLoad(
+    () => (coverMode ? get<CoverCandidate[]>(`/v1/teams/${props.teamId}/plan/cover-candidates?date=${entry.date}`) : Promise.resolve([])),
+    [coverMode, props.teamId, entry.date],
+  )
+  const cover = (id: string) =>
+    void action.run(async () => {
+      await put(`/v1/teams/${props.teamId}/plan/covers`, { shiftId: entry.shiftId, date: entry.date, userId: id })
+      props.onSaved()
+    })
+  const uncover = () =>
+    void action.run(async () => {
+      await del(`/v1/teams/${props.teamId}/plan/covers?shiftId=${entry.shiftId}&date=${entry.date}`)
+      props.onSaved()
+    })
   return (
     <Dialog title={`${props.shiftName} · ${formatDate(entry.date, locale, { weekday: 'long', day: 'numeric', month: 'long' })}`} onClose={props.onClose}>
       <div className="stack">
@@ -204,7 +241,33 @@ function AssignDialog(props: { teamId: string; entry: Entry; members: Member[]; 
           {entry.plannedUserId ? ` · ${t('plan.planned', { name: props.names.get(entry.plannedUserId) ?? '?' })}` : ''}
         </p>
         {absent ? <p className="notice">{t('plan.absent', { name: props.names.get(absent) ?? '?' })}</p> : null}
-        {entry.critical ? <p className="muted small">{t('plan.coverHint')}</p> : null}
+        {coverMode ? (
+          <div className="stack">
+            <h3>{t('plan.cover')}</h3>
+            {entry.reason === 'cover' && entry.userId ? (
+              <p>
+                {t('plan.coveredBy', { name: props.names.get(entry.userId) ?? '?' })}{' '}
+                <button type="button" className="link" disabled={action.busy} onClick={uncover}>
+                  {t('plan.removeCover')}
+                </button>
+              </p>
+            ) : (
+              <p className="muted small">{t('plan.coverHint')}</p>
+            )}
+            {candidates.data?.length ? (
+              <div className="actions start">
+                {candidates.data.map((c) => (
+                  <button key={c.userId} type="button" className="secondary" disabled={action.busy} onClick={() => cover(c.userId)}>
+                    {c.displayName}
+                  </button>
+                ))}
+              </div>
+            ) : candidates.data ? (
+              <p className="muted small">{t('plan.noCandidates')}</p>
+            ) : null}
+            <h3>{t('plan.manual')}</h3>
+          </div>
+        ) : null}
         <label className="field">
           <span className="field-label">{t('plan.person')}</span>
           <select value={userId} onChange={(e) => setUserId(e.target.value)}>
