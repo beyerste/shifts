@@ -18,6 +18,7 @@ import { planRoutes } from './plan/routes.ts'
 import { holidayRoutes } from './holidays/routes.ts'
 import { notificationRoutes } from './notify/routes.ts'
 import { absenceRoutes } from './absences/routes.ts'
+import { swapRoutes } from './swaps/routes.ts'
 
 export type AppDeps = {
   config: Config
@@ -81,6 +82,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(authRoutes)
   app.register(notificationRoutes)
   app.register(absenceRoutes)
+  app.register(swapRoutes)
   app.register(microsoftRoutes)
   app.register(meRoutes)
   app.register(organizationRoutes)

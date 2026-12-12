@@ -8,9 +8,10 @@ import { useApp } from '../state'
 import type { CustomHoliday, Holiday, HolidayMode, Invitation, InviteResult, Member, Regions, SickPolicy, Team } from '../types'
 import { RotationsTab, ShiftsTab } from './ShiftEditor'
 import { AbsencesTab } from './Absences'
+import { SwapsTab } from './Swaps'
 
-type Tab = 'members' | 'absences' | 'shifts' | 'rotations' | 'holidays' | 'settings'
-const TABS: Tab[] = ['members', 'absences', 'shifts', 'rotations', 'holidays', 'settings']
+type Tab = 'members' | 'absences' | 'swaps' | 'shifts' | 'rotations' | 'holidays' | 'settings'
+const TABS: Tab[] = ['members', 'absences', 'swaps', 'shifts', 'rotations', 'holidays', 'settings']
 
 export function TeamAdminPage({ teamId }: { teamId: string }) {
   const { t } = useI18n()
@@ -43,6 +44,7 @@ export function TeamAdminPage({ teamId }: { teamId: string }) {
       <div className="tab-body">
         {tab === 'members' ? <MembersTab team={team.data} members={members.data} reload={members.reload} /> : null}
         {tab === 'absences' ? <AbsencesTab team={team.data} members={members.data} /> : null}
+        {tab === 'swaps' ? <SwapsTab teamId={teamId} /> : null}
         {tab === 'shifts' ? <ShiftsTab team={team.data} members={members.data} /> : null}
         {tab === 'rotations' ? <RotationsTab team={team.data} members={members.data} /> : null}
         {tab === 'holidays' ? <HolidaysTab team={team.data} /> : null}

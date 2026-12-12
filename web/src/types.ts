@@ -202,3 +202,18 @@ export type Absence = {
 export type AbsenceImpact = { teamId: string; teamName: string; days: number; criticalShifts: { shiftId: string; shiftName: string; date: string }[] }
 export type TeamAbsence = Absence & { impact: AbsenceImpact }
 export type CoverCandidate = { userId: string; displayName: string }
+
+export type SwapStatus = 'open' | 'accepted' | 'declined' | 'withdrawn' | 'expired'
+export type SwapItem = { shiftId: string; date: string; direction: 'give' | 'take'; shiftName: string }
+export type Swap = {
+  id: string
+  teamId: string
+  teamName: string
+  from: { userId: string; displayName: string }
+  to: { userId: string; displayName: string }
+  status: SwapStatus
+  message: string | null
+  createdAt: string
+  answeredAt: string | null
+  items: SwapItem[]
+}

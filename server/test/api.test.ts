@@ -469,6 +469,69 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.equal(slot(await planOf(admin, '2027-01-05'), frueh.id, '2027-01-05').userId, anna.id)
   })
 
+  test('Schichttausch: Tausch, Übernahme, Abwesenheit, Verlauf', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const ben = await joinTeam(org.id, team.id, admin, 'ben@muster.de', 'Ben')
+    const cem = await joinTeam(org.id, team.id, admin, 'cem@muster.de', 'Cem')
+    const frueh = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Frühdienst', startTime: '06:00', endTime: '14:00', weekdays: 31, validFrom: '2027-01-04', assignment: 'fixed', userId: anna.id,
+    }, admin), 201)
+    const spaet = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Spätdienst', startTime: '14:00', endTime: '22:00', weekdays: 31, validFrom: '2027-01-04', assignment: 'fixed', userId: ben.id,
+    }, admin), 201)
+    const who = async (shiftId: string, date: string) =>
+      ok(await request('GET', `/v1/teams/${team.id}/plan?from=${date}&to=${date}`, undefined, admin)).entries.find((e: any) => e.shiftId === shiftId)
+
+    // A tauscht Mo 4.1. (Früh) mit B gegen Di 5.1. (Spät)
+    const swap = ok(await request('POST', `/v1/teams/${team.id}/swaps`, {
+      toUserId: ben.id, give: [{ shiftId: frueh.id, date: '2027-01-04' }], take: [{ shiftId: spaet.id, date: '2027-01-05' }], message: 'Arzttermin',
+    }, anna.token), 201)
+    assert.equal(swap.status, 'open')
+    assert.match(ok(await request('GET', '/v1/me/notifications', undefined, ben.token)).items[0].title, /Tauschanfrage von Anna/)
+    // Derselbe Einsatz nicht zweimal offen; fremde Einsätze kann man nicht abgeben
+    assert.equal((await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: cem.id, give: [{ shiftId: frueh.id, date: '2027-01-04' }] }, anna.token)).statusCode, 409)
+    assert.equal((await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: cem.id, give: [{ shiftId: spaet.id, date: '2027-01-08' }] }, anna.token)).statusCode, 409)
+    // Nur Ben darf annehmen
+    assert.equal((await request('POST', `/v1/swaps/${swap.id}/accept`, {}, cem.token)).statusCode, 403)
+    assert.equal(ok(await request('POST', `/v1/swaps/${swap.id}/accept`, {}, ben.token)).status, 'accepted')
+    assert.equal((await who(frueh.id, '2027-01-04')).userId, ben.id)
+    assert.equal((await who(frueh.id, '2027-01-04')).reason, 'swap')
+    assert.equal((await who(spaet.id, '2027-01-05')).userId, anna.id)
+    assert.match(ok(await request('GET', '/v1/me/notifications', undefined, anna.token)).items[0].title, /Ben hat den Tausch angenommen/)
+    assert.equal((await request('POST', `/v1/swaps/${swap.id}/accept`, {}, ben.token)).statusCode, 409)
+
+    // Übernahme ohne Gegenleistung: Cem lehnt ab
+    const give = ok(await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: cem.id, give: [{ shiftId: frueh.id, date: '2027-01-06' }] }, anna.token), 201)
+    assert.equal(ok(await request('POST', `/v1/swaps/${give.id}/decline`, {}, cem.token)).status, 'declined')
+    assert.equal((await who(frueh.id, '2027-01-06')).userId, anna.id)
+    // Zurückziehen nur durch Anna
+    const again = ok(await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: cem.id, give: [{ shiftId: frueh.id, date: '2027-01-06' }] }, anna.token), 201)
+    assert.equal((await request('POST', `/v1/swaps/${again.id}/withdraw`, {}, cem.token)).statusCode, 403)
+    assert.equal(ok(await request('POST', `/v1/swaps/${again.id}/withdraw`, {}, anna.token)).status, 'withdrawn')
+
+    // B ist am 7.1. im Urlaub: Tausch wird gar nicht angeboten
+    const vac = ok(await request('POST', '/v1/me/absences', { kind: 'vacation', from: '2027-01-07', to: '2027-01-07' }, ben.token), 201)
+    ok(await request('POST', `/v1/absences/${vac.id}/decision`, { teamId: team.id, approve: true }, admin))
+    assert.equal((await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: ben.id, give: [{ shiftId: frueh.id, date: '2027-01-07' }] }, anna.token)).statusCode, 409)
+    const candidates = ok(await request('GET', `/v1/teams/${team.id}/swap-candidates?date=2027-01-07`, undefined, anna.token))
+    assert.deepEqual(candidates.map((c: any) => c.displayName), ['Cem'])
+
+    // B ist nach dem Tausch am 4.1. eingeteilt und meldet sich krank: Einsatz fällt aus
+    ok(await request('POST', '/v1/absences/sick', { from: '2027-01-04', to: '2027-01-04' }, ben.token), 201)
+    const sickDay = await who(frueh.id, '2027-01-04')
+    assert.equal(sickDay.status, 'dropped')
+    assert.equal(sickDay.plannedUserId, ben.id)
+
+    // Verlauf: Admin sieht alles, Cem nur seine Anfragen
+    assert.equal(ok(await request('GET', `/v1/teams/${team.id}/swaps`, undefined, admin)).length, 3)
+    assert.equal(ok(await request('GET', `/v1/teams/${team.id}/swaps`, undefined, cem.token)).length, 2)
+    const mine = ok(await request('GET', '/v1/me/swaps', undefined, ben.token))
+    assert.equal(mine[0].items.length, 2)
+    assert.equal(mine[0].message, 'Arzttermin')
+  })
+
   test('Eigene freie Tage und Feiertage des Teams', async () => {
     const { org, admin } = await company()
     const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Büro' }, admin), 201)

@@ -203,3 +203,6 @@ button.timeline-bar { cursor: pointer; }
 .badge.warn { background: #fff4d6; border-color: #ecd28a; color: #7a5a00; }
 .push-right { margin-left: auto; }
 .actions.start { justify-content: flex-start; flex-wrap: wrap; }
+.swap-inbox { margin-bottom: 1rem; }
+.swap-history li { padding: 0.2rem 0; }
+label.check { display: flex; gap: 0.5rem; align-items: center; }

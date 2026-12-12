@@ -139,6 +139,8 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Optional bietet es dafür Einsätze der anderen Person an (echter Tausch) oder gibt nur ab (Übernahme).
 - Die andere Person nimmt an oder lehnt ab. Bei Annahme wird der Plan sofort angepasst, beide und die Team-Admins sehen es im Verlauf.
 - Eine offene Anfrage verfällt, wenn der betroffene Tag vorbei ist.
+- Angefragt wird aus „Mein Plan“ heraus. Zur Auswahl stehen nur Mitglieder, die am Tag anwesend sind; eigene Einsätze bis 14 Tage danach lassen sich als Block dazunehmen. Ein Einsatz steckt höchstens in einer offenen Anfrage. Bei der Annahme prüft der Server erneut, ob die Einsätze noch den Personen gehören.
+- Den Verlauf sehen beide Personen und die Team-Admins (Team-Verwaltung → „Tausch“).
 
 ### Aufgaben
 

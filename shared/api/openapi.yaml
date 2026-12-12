@@ -158,6 +158,41 @@ paths:
     delete:
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: shiftId, in: query, required: true, schema: { type: string } }, { name: date, in: query, required: true, schema: { type: string } }]
       responses: { '204': { description: OK } }
+  /v1/me/swaps:
+    get:
+      summary: Eigene Tauschanfragen (gestellt und erhalten), offene zuerst
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Swap' } } } } } }
+  /v1/teams/{id}/swaps:
+    get:
+      summary: 'Verlauf im Team: Admins sehen alle, Mitglieder ihre eigenen'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Swap' } } } } } }
+    post:
+      summary: Tausch (give + take) oder Übernahme (nur give) anfragen
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toUserId, give]
+              properties:
+                toUserId: { type: string, format: uuid }
+                give: { type: array, items: { type: object, properties: { shiftId: { type: string }, date: { type: string, format: date } } } }
+                take: { type: array, items: { type: object, properties: { shiftId: { type: string }, date: { type: string, format: date } } } }
+                message: { type: string, maxLength: 500 }
+      responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Swap' } } } }, '409': { $ref: '#/components/responses/Problem' } }
+  /v1/teams/{id}/swap-candidates:
+    get:
+      summary: Mitglieder, die an dem Tag anwesend sind (ohne Platzhalter und ohne mich)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: date, in: query, required: true, schema: { type: string, format: date } }]
+      responses: { '200': { description: OK } }
+  /v1/swaps/{id}/accept:
+    post: { summary: 'Annehmen (angefragte Person); der Plan wird sofort angepasst', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /v1/swaps/{id}/decline:
+    post: { summary: Ablehnen (angefragte Person), parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /v1/swaps/{id}/withdraw:
+    post: { summary: Zurückziehen (anfragende Person), parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
   /v1/me/identities/microsoft:
     delete: { responses: { '204': { description: Verbindung gelöst }, '409': { $ref: '#/components/responses/Problem' } } }
   /v1/me/plan:
@@ -421,6 +456,19 @@ components:
         admin: { type: boolean }
         member: { type: boolean }
         memberCount: { type: integer }
+    Swap:
+      type: object
+      properties:
+        id: { type: string }
+        teamId: { type: string }
+        teamName: { type: string }
+        from: { type: object, properties: { userId: { type: string }, displayName: { type: string } } }
+        to: { type: object, properties: { userId: { type: string }, displayName: { type: string } } }
+        status: { enum: [open, accepted, declined, withdrawn, expired] }
+        message: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        answeredAt: { type: [string, 'null'], format: date-time }
+        items: { type: array, items: { type: object, properties: { shiftId: { type: string }, date: { type: string, format: date }, direction: { enum: [give, take] }, shiftName: { type: string } } } }
     Absence:
       type: object
       properties:
