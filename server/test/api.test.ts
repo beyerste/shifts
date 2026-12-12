@@ -425,6 +425,12 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.equal(slot(adminPlan, frueh.id, '2027-01-04').status, 'unstaffed')
     assert.equal(slot(adminPlan, frueh.id, '2027-01-04').absence.kind, 'vacation')
     assert.equal(slot(await planOf(ben.token), frueh.id, '2027-01-04').absence.kind, undefined)
+    // Alle eingeplanten Mitglieder stehen im Plan, auch ohne Schicht (Cem); Olga ist nicht eingeplant
+    const benPlan = await planOf(ben.token)
+    assert.deepEqual(benPlan.members, [anna.id, ben.id, cem.id])
+    assert.ok(benPlan.people.some((p: any) => p.id === cem.id))
+    assert.deepEqual(benPlan.absences, [{ userId: anna.id, from: '2027-01-04', to: '2027-01-10' }])
+    assert.equal((await planOf(admin)).absences[0].kind, 'vacation')
     assert.equal(slot(await planOf(anna.token), frueh.id, '2027-01-04').absence.kind, 'vacation')
 
     // Vertretung: Vorschlag Cem (Ben hat Spätdienst, Olga ist nicht eingeplant)

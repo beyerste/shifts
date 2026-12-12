@@ -43,6 +43,14 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
   for (const e of plan.data?.entries ?? []) cell.set(`${e.shiftId}|${e.date}`, e)
   // Nur Schichten zeigen, die im Zeitraum vorkommen
   const shifts = (plan.data?.shifts ?? []).filter((s) => range.some((d) => cell.has(`${s.id}|${d}`)))
+  /** Was eine Person an einem Tag hat: Schichten, sonst Grund (Urlaub, krank, abwesend, keine Schicht) */
+  const personDay = (userId: string, date: string) => {
+    const own = (plan.data?.entries ?? []).filter((e) => e.date === date && e.userId === userId && e.status === 'assigned')
+    if (own.length) return { shifts: own }
+    const away = (plan.data?.absences ?? []).find((a) => a.userId === userId && a.from <= date && a.to >= date)
+    return { reason: away ? (away.kind ?? 'away') : 'free' } as const
+  }
+  const shiftName = (id: string) => plan.data?.shifts.find((s) => s.id === id)?.name ?? '?'
   const taskCell = new Map<string, PlannedTask>()
   const taskRows = new Map<string, string>()
   for (const x of plan.data?.tasks ?? []) {
@@ -103,8 +111,29 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
             admin={admin}
             onEdit={setEditing}
           />
+          {plan.data.members.length ? (
+            <div className="stack day-section">
+              <h3>{t('plan.people')}</h3>
+              <ul className="plain people-day">
+                {plan.data.members.map((userId) => {
+                  const x = personDay(userId, anchor)
+                  return (
+                    <li key={userId} className={x.shifts ? 'row' : `row person-${x.reason}`}>
+                      <span className="dot" style={{ background: colors.get(userId) }} aria-hidden="true" />
+                      <strong>{names.get(userId) ?? '?'}</strong>
+                      <span className="muted">
+                        {x.shifts
+                          ? x.shifts.map((e) => `${shiftName(e.shiftId)} ${timeOf(e.start)}–${timeOf(e.end)}`).join(', ')
+                          : t(`plan.reasonOf.${x.reason}`)}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ) : null}
           {(plan.data.tasks ?? []).some((x) => x.date === anchor) ? (
-            <div className="stack">
+            <div className="stack day-section">
               <h3>{t('task.title')}</h3>
               <ul className="plain task-list">
                 {plan.data.tasks
@@ -166,6 +195,38 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                             {view === 'week' ? label : short}
                           </button>
                         ) : view === 'week' ? label : short}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+              {plan.data.members.length ? (
+                <tr className="task-head">
+                  <th scope="rowgroup" colSpan={range.length + 1}>
+                    {t('plan.people')}
+                  </th>
+                </tr>
+              ) : null}
+              {plan.data.members.map((userId) => (
+                <tr key={userId} className="person-row">
+                  <th scope="row">
+                    <span className="dot" style={{ background: colors.get(userId) }} aria-hidden="true" />
+                    {names.get(userId) ?? '?'}
+                  </th>
+                  {range.map((d) => {
+                    const x = personDay(userId, d)
+                    if (x.shifts) {
+                      const label = x.shifts.map((e) => shiftName(e.shiftId)).join(', ')
+                      return (
+                        <td key={d} className="slot assigned" title={label} style={personStyle(colors.get(userId))}>
+                          {view === 'week' ? label : x.shifts.map((e) => initials(shiftName(e.shiftId))).join(' ')}
+                        </td>
+                      )
+                    }
+                    const label = t(`plan.reasonOf.${x.reason}`)
+                    return (
+                      <td key={d} className={`slot person-${x.reason}`} title={label}>
+                        {view === 'week' ? label : x.reason === 'free' ? '' : t(`plan.reasonShort.${x.reason}`)}
                       </td>
                     )
                   })}
