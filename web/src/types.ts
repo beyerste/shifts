@@ -164,3 +164,22 @@ export type InvitationInfo = {
 }
 
 export type InviteResult = { status: 'added'; userId: string } | { status: 'invited'; invitation: Invitation }
+
+export type NotificationEvent =
+  | 'upcoming_shift'
+  | 'plan_changed'
+  | 'swap_request'
+  | 'swap_answer'
+  | 'vacation_decided'
+  | 'sick_report'
+  | 'vacation_requested'
+  | 'unstaffed_critical'
+
+export type NotificationItem = { id: string; event: NotificationEvent; title: string; text: string; link: string | null; createdAt: string; read: boolean }
+export type NotificationList = { unread: number; items: NotificationItem[] }
+export type NotificationSettings = {
+  channels: Record<NotificationEvent, 'email' | 'off'>
+  upcomingLeadMinutes: number | null
+  events: NotificationEvent[]
+  leadOptions: number[]
+}

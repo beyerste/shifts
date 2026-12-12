@@ -12,6 +12,7 @@ import { migrate } from '../src/db.ts'
 import type { Mail } from '../src/mail.ts'
 import { hashPassword } from '../src/auth/passwords.ts'
 import type { MicrosoftIdentity } from '../src/auth/microsoft.ts'
+import { processEmailQueue, scheduleUpcoming } from '../src/notify/notify.ts'
 
 const url = process.env.SHIFTS_TEST_DATABASE_URL
 const PASSWORD = 'Schichtplan-123'
@@ -323,6 +324,62 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     // Person muss im Team sein
     const outsider = await request('POST', `/v1/teams/${team.id}/shifts`, { name: 'X', startTime: '08:00', endTime: '16:00', validFrom: '2027-01-01', assignment: 'fixed', userId: '00000000-0000-4000-8000-000000000000' }, admin)
     assert.equal(outsider.statusCode, 400)
+  })
+
+  test('Benachrichtigungen: Planänderung, E-Mail-Warteschlange, Einstellungen, Erinnerung', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Pforte' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const ben = await joinTeam(org.id, team.id, admin, 'ben@muster.de', 'Ben')
+    const shift = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Pforte', startTime: '08:00', endTime: '16:00', weekdays: 127, validFrom: '2027-01-01', assignment: 'fixed', userId: anna.id,
+    }, admin), 201)
+    mails.length = 0
+    // Admin gibt den 5.1. an Ben: Ben bekommt ihn, Anna verliert ihn
+    ok(await request('PUT', `/v1/teams/${team.id}/plan/overrides`, { shiftId: shift.id, date: '2027-01-05', userId: ben.id }, admin))
+    const benList = ok(await request('GET', '/v1/me/notifications', undefined, ben.token))
+    assert.equal(benList.unread, 1)
+    assert.equal(benList.items[0].event, 'plan_changed')
+    assert.match(benList.items[0].title, /Neu für dich: Pforte am Di\., 5\. Jan\./)
+    assert.equal(benList.items[0].link, `/teams/${team.id}`)
+    const annaList = ok(await request('GET', '/v1/me/notifications', undefined, anna.token))
+    assert.match(annaList.items[0].title, /Änderung: Pforte/)
+    // Wer ändert, bekommt selbst nichts
+    assert.equal(ok(await request('GET', '/v1/me/notifications', undefined, admin)).unread, 0)
+
+    // Warteschlange verschickt die E-Mails genau einmal
+    assert.equal(await processEmailQueue(db, app.deps.mailer, 'https://shifts.test'), 2)
+    assert.equal(await processEmailQueue(db, app.deps.mailer, 'https://shifts.test'), 0)
+    assert.deepEqual(mails.map((m) => m.to).sort(), ['anna@muster.de', 'ben@muster.de'])
+    assert.match(mails.find((m) => m.to === 'ben@muster.de')!.text, new RegExp(`https://shifts\\.test/teams/${team.id}`))
+
+    // Ben will Planänderungen nicht per E-Mail; Admin-Anlässe sieht er gar nicht
+    const settings = ok(await request('GET', '/v1/me/notification-settings', undefined, ben.token))
+    assert.equal(settings.channels.plan_changed, 'email')
+    assert.equal(settings.upcomingLeadMinutes, null)
+    assert.equal(settings.events.includes('sick_report'), false)
+    assert.equal(ok(await request('GET', '/v1/me/notification-settings', undefined, admin)).events.includes('sick_report'), true)
+    ok(await request('PUT', '/v1/me/notification-settings', { channels: { plan_changed: 'off' }, upcomingLeadMinutes: 60 }, ben.token))
+    assert.equal((await request('PUT', '/v1/me/notification-settings', { upcomingLeadMinutes: 7 }, ben.token)).statusCode, 400)
+    assert.equal((await request('PUT', '/v1/me/notification-settings', { channels: { gibtsnicht: 'email' } }, ben.token)).statusCode, 400)
+    mails.length = 0
+    ok(await request('DELETE', `/v1/teams/${team.id}/plan/overrides?shiftId=${shift.id}&date=2027-01-05`, undefined, admin), 204)
+    await processEmailQueue(db, app.deps.mailer, 'https://shifts.test')
+    assert.deepEqual(mails.map((m) => m.to), ['anna@muster.de'])
+    assert.equal(ok(await request('GET', '/v1/me/notifications', undefined, ben.token)).unread, 2)
+
+    // Gelesen markieren
+    ok(await request('POST', '/v1/me/notifications/read', {}, ben.token), 204)
+    assert.equal(ok(await request('GET', '/v1/me/notifications', undefined, ben.token)).unread, 0)
+
+    // Erinnerung 60 Minuten vorher, nur einmal; Anna hat keine Erinnerung eingestellt
+    ok(await request('PUT', `/v1/teams/${team.id}/plan/overrides`, { shiftId: shift.id, date: '2027-01-06', userId: ben.id }, admin))
+    assert.equal(await scheduleUpcoming(db, new Date('2027-01-06T06:30:00+01:00')), 0)
+    assert.equal(await scheduleUpcoming(db, new Date('2027-01-06T07:15:00+01:00')), 1)
+    assert.equal(await scheduleUpcoming(db, new Date('2027-01-06T07:30:00+01:00')), 0)
+    const reminder = ok(await request('GET', '/v1/me/notifications', undefined, ben.token)).items[0]
+    assert.equal(reminder.event, 'upcoming_shift')
+    assert.match(reminder.text, /beginnt am Mi\., 6\. Jan\. um 08:00/)
   })
 
   test('Eigene freie Tage und Feiertage des Teams', async () => {

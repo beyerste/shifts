@@ -3,20 +3,25 @@ import { createMicrosoftProvider } from './auth/microsoft.ts'
 import { loadConfig } from './config.ts'
 import { createPool, migrate } from './db.ts'
 import { createMailer } from './mail.ts'
+import { startNotificationWorker } from './notify/notify.ts'
 
 const config = loadConfig()
 const db = createPool(config.database)
 await migrate(db, (msg) => console.log(msg))
 
+const mailer = createMailer(config.mail, (msg) => console.log(msg))
 const app = buildApp({
   config,
   db,
-  mailer: createMailer(config.mail, (msg) => console.log(msg)),
+  mailer,
   ...(config.microsoft ? { microsoft: createMicrosoftProvider(config.microsoft, `${config.publicUrl}/v1/auth/microsoft/callback`) } : {}),
   logger: true,
 })
 
+const stopWorker = startNotificationWorker(db, mailer, config.publicUrl, (msg) => console.error(msg))
+
 const shutdown = async () => {
+  stopWorker()
   await app.close()
   await db.end()
   process.exit(0)

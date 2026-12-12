@@ -6,6 +6,7 @@ import { useLocation } from '../router'
 import { useApp } from '../state'
 import type { Locale } from '../types'
 import { MicrosoftButton, PasswordFields, startMicrosoft } from './Login'
+import { NotificationSettingsCard } from './Notifications'
 
 export function AccountPage() {
   const { t } = useI18n()
@@ -122,6 +123,8 @@ export function AccountPage() {
           <ErrorMessage error={ms.error} />
         </div>
       ) : null}
+
+      {me!.organization ? <NotificationSettingsCard /> : null}
     </section>
   )
 }

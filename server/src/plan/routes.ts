@@ -3,10 +3,11 @@ import { audit } from '../audit.ts'
 import { teamAccess, type TeamRow } from '../access.ts'
 import { problems } from '../problem.ts'
 import * as v from '../validate.ts'
-import { dayNumber } from './dates.ts'
-import { createPlanner } from './engine.ts'
-import { loadTeamRules } from './load.ts'
+import { dayNumber, today } from './dates.ts'
+import { createPlanner, type Entry } from './engine.ts'
+import { loadTeamRules, teamRegion } from './load.ts'
 import { memberColor } from '../teams/colors.ts'
+import { notify } from '../notify/notify.ts'
 
 /** Höchstens etwas mehr als ein Jahr auf einmal */
 const MAX_DAYS = 400
@@ -43,6 +44,37 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
       .map((s) => ({ id: s.id, name: s.name, color: s.color, kind: s.kind, critical: s.critical, startTime: s.startTime, endTime: s.endTime })),
     people: rows.map((r) => ({ id: r.id, displayName: r.display_name, color: memberColor(r.id, r.color) })),
   }
+}
+
+async function entryOf(app: FastifyInstance, team: TeamRow, shiftId: string, date: string) {
+  const plan = createPlanner(await loadTeamRules(app.deps.db, team, date, date)).plan(date, date)
+  return plan.entries.find((e) => e.shiftId === shiftId)
+}
+
+/**
+ * Wer durch eine Änderung einen Einsatz bekommt oder verliert, erfährt es; die Person, die
+ * geändert hat, nicht. Vergangene Tage lösen keine Nachricht aus.
+ */
+export async function notifyChange(app: FastifyInstance, team: TeamRow, actorId: string, shiftId: string, date: string, before: Entry | undefined) {
+  const { db } = app.deps
+  const { timezone } = await teamRegion(db, team)
+  if (date < today(timezone)) return
+  const after = await entryOf(app, team, shiftId, date)
+  if (before?.userId === after?.userId) return
+  const shift = (await db.query<{ name: string }>('SELECT name FROM shifts WHERE id = $1', [shiftId])).rows[0]
+  const person = (await db.query<{ display_name: string }>('SELECT display_name FROM users WHERE id = $1', [actorId])).rows[0]?.display_name ?? ''
+  const entry = after ?? before
+  const data = {
+    team: team.name,
+    teamId: team.id,
+    shift: shift?.name,
+    date,
+    time: entry ? `${entry.start.slice(11, 16)}–${entry.end.slice(11, 16)}` : undefined,
+    person,
+    link: `/teams/${team.id}`,
+  }
+  if (after?.userId) await notify(db, { userIds: [after.userId], event: 'plan_changed', data: { ...data, accepted: true }, exceptUserId: actorId })
+  if (before?.userId) await notify(db, { userIds: [before.userId], event: 'plan_changed', data: { ...data, accepted: false }, exceptUserId: actorId })
 }
 
 export async function planRoutes(app: FastifyInstance): Promise<void> {
@@ -92,12 +124,14 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
       const member = (await db.query('SELECT 1 FROM team_members WHERE team_id = $1 AND user_id = $2', [access.team.id, userId])).rowCount
       if (!member) throw problems.invalidInput('Die Person ist nicht im Team.')
     }
+    const before = await entryOf(app, access.team, shiftId, date)
     await db.query(
       `INSERT INTO plan_overrides (team_id, shift_id, date, reason, user_id, created_by) VALUES ($1, $2, $3, 'manual', $4, $5)
        ON CONFLICT (shift_id, date, reason) DO UPDATE SET user_id = EXCLUDED.user_id, created_by = EXCLUDED.created_by, created_at = now()`,
       [access.team.id, shiftId, date, userId, actor.userId],
     )
     await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'override', entity: 'plan', entityId: shiftId, data: { date, userId } })
+    await notifyChange(app, access.team, actor.userId, shiftId, date, before)
     return teamPlan(app, access.team, date, date, true)
   })
 
@@ -106,8 +140,10 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
     const access = await teamAccess(db, actor, v.idParam(request.params.id), 'admin')
     const shiftId = v.idParam(request.query.shiftId)
     const date = v.dateParam(request.query.date, 'date')
+    const before = await entryOf(app, access.team, shiftId, date)
     await db.query(`DELETE FROM plan_overrides WHERE team_id = $1 AND shift_id = $2 AND date = $3 AND reason = 'manual'`, [access.team.id, shiftId, date])
     await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'reset', entity: 'plan', entityId: shiftId, data: { date } })
+    await notifyChange(app, access.team, actor.userId, shiftId, date, before)
     return reply.code(204).send()
   })
 }
