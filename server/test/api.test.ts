@@ -1,0 +1,318 @@
+// Ende-zu-Ende-Tests der API gegen eine echte PostgreSQL-Datenbank.
+// Laufen nur mit SHIFTS_TEST_DATABASE_URL, z. B.:
+//   SHIFTS_TEST_DATABASE_URL=postgres://shifts:shifts@localhost/shifts_test npm test
+// Die Datenbank wird dabei geleert; ihr Name muss deshalb "test" enthalten.
+import assert from 'node:assert/strict'
+import { after, before, beforeEach, describe, test } from 'node:test'
+import pg from 'pg'
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
+import { buildApp } from '../src/app.ts'
+import { loadConfig } from '../src/config.ts'
+import { migrate } from '../src/db.ts'
+import type { Mail } from '../src/mail.ts'
+import { hashPassword } from '../src/auth/passwords.ts'
+import type { MicrosoftIdentity } from '../src/auth/microsoft.ts'
+
+const url = process.env.SHIFTS_TEST_DATABASE_URL
+const PASSWORD = 'Schichtplan-123'
+// 1×1 PNG
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex')
+
+describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }, () => {
+  let db: pg.Pool
+  let app: FastifyInstance
+  const mails: Mail[] = []
+  const msIdentities = new Map<string, MicrosoftIdentity>()
+  let ip = 0
+
+  before(async () => {
+    assert.match(new URL(url!).pathname, /test/, 'Testdatenbank muss "test" im Namen haben')
+    db = new pg.Pool({ connectionString: url })
+    await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+    await migrate(db)
+    const config = loadConfig({ SHIFTS_JWT_SECRET: 't'.repeat(64), SHIFTS_PUBLIC_URL: 'https://shifts.test' })
+    app = buildApp({
+      config,
+      db,
+      mailer: async (mail) => void mails.push(mail),
+      microsoft: {
+        authorizeUrl: ({ state }) => `https://login.test/authorize?state=${state}`,
+        exchange: async (code) => msIdentities.get(code),
+      },
+    })
+  })
+  after(async () => {
+    await app.close()
+    await db.end()
+  })
+  beforeEach(async () => {
+    await db.query('TRUNCATE organizations, users CASCADE')
+    mails.length = 0
+    ip += 1
+  })
+
+  const request = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, payload?: unknown, token?: string, headers: Record<string, string> = {}) =>
+    app.inject({
+      method,
+      url: path,
+      ...(payload === undefined ? {} : { payload: payload as string }),
+      remoteAddress: `10.0.${Math.floor(ip / 250)}.${ip % 250}`,
+      headers: { 'x-shifts-client': 'test/1.0', ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+    })
+  const json = (res: LightMyRequestResponse) => res.json() as Record<string, any>
+  const ok = (res: LightMyRequestResponse, status = 200) => {
+    assert.equal(res.statusCode, status, res.body)
+    return res.body ? json(res) : {}
+  }
+  const waitForMail = async (count = 1) => {
+    for (let i = 0; i < 100 && mails.length < count; i++) await new Promise((r) => setTimeout(r, 10))
+    return mails[count - 1]!
+  }
+  const linkToken = (mail: Mail, path: string) => new RegExp(`https://shifts\\.test/${path}/([\\w-]+)`).exec(mail.text)![1]!
+
+  const systemAdmin = async () => {
+    await db.query(`INSERT INTO users (email, display_name, is_system_admin, password_hash) VALUES ('sys@example.de', 'System', true, $1)`, [await hashPassword(PASSWORD)])
+    return ok(await request('POST', '/v1/auth/login', { email: 'sys@example.de', password: PASSWORD })).accessToken as string
+  }
+
+  /** Firma mit Firmen-Admin Olga anlegen (über Einladung) */
+  const company = async (name = 'Muster GmbH', adminEmail = 'olga@muster.de') => {
+    const sys = await systemAdmin().catch(async () => ok(await request('POST', '/v1/auth/login', { email: 'sys@example.de', password: PASSWORD })).accessToken as string)
+    const org = ok(await request('POST', '/v1/organizations', { name, holidaySubdivision: 'DE-NW' }, sys), 201)
+    const before = mails.length
+    ok(await request('POST', `/v1/organizations/${org.id}/invitations`, { email: adminEmail, orgAdmin: true }, sys), 201)
+    const token = linkToken(await waitForMail(before + 1), 'einladung')
+    const session = ok(await request('POST', `/v1/invitations/token/${token}/accept`, { displayName: 'Olga', password: PASSWORD }))
+    return { org, sys, admin: session.accessToken as string, adminId: session.user.id as string }
+  }
+
+  /** Person per Einladung ins Team holen */
+  const joinTeam = async (orgId: string, teamId: string, inviter: string, email: string, name: string, extra: object = {}) => {
+    const before = mails.length
+    ok(await request('POST', `/v1/organizations/${orgId}/invitations`, { email, teamId, ...extra }, inviter), 201)
+    const token = linkToken(await waitForMail(before + 1), 'einladung')
+    const session = ok(await request('POST', `/v1/invitations/token/${token}/accept`, { displayName: name, password: PASSWORD, locale: 'de' }))
+    return { token: session.accessToken as string, id: session.user.id as string }
+  }
+
+  test('System-Admin legt Firma an und lädt den ersten Firmen-Admin ein', async () => {
+    const { org, sys, admin } = await company()
+    assert.match(mails[0]!.subject, /Einladung zu Muster GmbH/)
+    const me = ok(await request('GET', '/v1/me', undefined, admin))
+    assert.equal(me.user.orgAdmin, true)
+    assert.equal(me.organization.id, org.id)
+    assert.equal(me.organization.holidaySubdivision, 'DE-NW')
+    // System-Admins sehen die Firmen, aber nicht deren Teams
+    assert.equal(ok(await request('GET', '/v1/organizations', undefined, sys)).length, 1)
+    assert.equal((await request('GET', `/v1/organizations/${org.id}/teams`, undefined, sys)).statusCode, 404)
+    // Firmen-Admins dürfen keine Firmen anlegen
+    assert.equal((await request('POST', '/v1/organizations', { name: 'X' }, admin)).statusCode, 403)
+  })
+
+  test('Einladungslink gilt nur einmal und verrät die Firma', async () => {
+    const sys = await systemAdmin()
+    const org = ok(await request('POST', '/v1/organizations', { name: 'Muster GmbH' }, sys), 201)
+    ok(await request('POST', `/v1/organizations/${org.id}/invitations`, { email: 'olga@muster.de', orgAdmin: true }, sys), 201)
+    const token = linkToken(await waitForMail(), 'einladung')
+    const info = ok(await request('GET', `/v1/invitations/token/${token}`))
+    assert.equal(info.organization.name, 'Muster GmbH')
+    assert.equal(info.email, 'olga@muster.de')
+    assert.equal((await request('POST', `/v1/invitations/token/${token}/accept`, { displayName: 'Olga', password: 'kurz' })).statusCode, 400)
+    ok(await request('POST', `/v1/invitations/token/${token}/accept`, { displayName: 'Olga', password: PASSWORD }))
+    assert.equal((await request('POST', `/v1/invitations/token/${token}/accept`, { displayName: 'Olga', password: PASSWORD })).statusCode, 401)
+  })
+
+  test('Branding: Farben mit Kontrastprüfung, Logo hochladen und öffentlich abrufen', async () => {
+    const { org, admin } = await company()
+    const low = await request('PATCH', `/v1/organizations/${org.id}`, { colorPrimary: '#ffee00' }, admin)
+    assert.equal(low.statusCode, 400)
+    assert.equal(json(low).code, 'low_contrast')
+    assert.match(json(low).suggestion, /^#[0-9a-f]{6}$/)
+    const updated = ok(await request('PATCH', `/v1/organizations/${org.id}`, { colorPrimary: json(low).suggestion, colorAccent: '#1a5e3a', locale: 'en' }, admin))
+    assert.equal(updated.colorPrimary, json(low).suggestion)
+    assert.equal(updated.locale, 'en')
+
+    assert.equal((await request('PUT', `/v1/organizations/${org.id}/logo/light`, '<svg/>', admin, { 'content-type': 'image/png' })).statusCode, 400)
+    ok(await request('PUT', `/v1/organizations/${org.id}/logo/light`, PNG, admin, { 'content-type': 'image/png' }), 204)
+    const logo = await request('GET', `/v1/organizations/${org.id}/logo/light`)
+    assert.equal(logo.statusCode, 200)
+    assert.equal(logo.headers['content-type'], 'image/png')
+    assert.deepEqual(ok(await request('GET', `/v1/organizations/${org.id}`, undefined, admin)).logos, ['light'])
+  })
+
+  test('Teams, Rollen und Trennung der Firmen', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const tina = await joinTeam(org.id, team.id, admin, 'tina@muster.de', 'Tina', { teamAdmin: true, scheduled: false })
+    const max = await joinTeam(org.id, team.id, tina.token, 'max@muster.de', 'Max')
+
+    const meMax = ok(await request('GET', '/v1/me', undefined, max.token))
+    assert.deepEqual(meMax.teams.map((t: any) => [t.name, t.admin, t.scheduled]), [['Leitstelle', false, true]])
+    const meTina = ok(await request('GET', '/v1/me', undefined, tina.token))
+    assert.deepEqual(meTina.teams.map((t: any) => [t.name, t.admin, t.scheduled]), [['Leitstelle', true, false]])
+
+    // Mitglieder sehen keine E-Mail-Adressen, Admins schon
+    assert.equal(ok(await request('GET', `/v1/teams/${team.id}/members`, undefined, max.token))[0].email, undefined)
+    assert.ok(ok(await request('GET', `/v1/teams/${team.id}/members`, undefined, tina.token))[0].email)
+    // Mitglieder dürfen nichts ändern und niemanden einladen
+    assert.equal((await request('PATCH', `/v1/teams/${team.id}`, { name: 'X' }, max.token)).statusCode, 403)
+    assert.equal((await request('POST', `/v1/organizations/${org.id}/invitations`, { email: 'x@muster.de', teamId: team.id }, max.token)).statusCode, 403)
+    // Team-Admin ändert Einstellungen
+    const patched = ok(await request('PATCH', `/v1/teams/${team.id}`, { holidayMode: 'per_shift', workdays: 63, sickReportPolicy: 'admins' }, tina.token))
+    assert.deepEqual([patched.holidayMode, patched.workdays, patched.sickReportPolicy], ['per_shift', 63, 'admins'])
+
+    // Zweite Firma sieht nichts von der ersten
+    const other = await company('Andere AG', 'paul@andere.de')
+    assert.equal((await request('GET', `/v1/teams/${team.id}`, undefined, other.admin)).statusCode, 404)
+    assert.equal((await request('GET', `/v1/organizations/${org.id}/users`, undefined, other.admin)).statusCode, 404)
+    // Adresse aus einer anderen Firma lässt sich nicht einladen
+    const conflict = await request('POST', `/v1/organizations/${org.id}/invitations`, { email: 'paul@andere.de', teamId: team.id }, admin)
+    assert.equal(json(conflict).code, 'email_in_other_organization')
+
+    // Schon in der Firma: direkt ins zweite Team, ohne neue Einladung
+    const team2 = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Werkstatt' }, admin), 201)
+    const added = ok(await request('POST', `/v1/organizations/${org.id}/invitations`, { email: 'max@muster.de', teamId: team2.id }, admin))
+    assert.equal(added.status, 'added')
+    assert.equal(ok(await request('GET', '/v1/me', undefined, max.token)).teams.length, 2)
+  })
+
+  test('Der letzte Firmen-Admin bleibt', async () => {
+    const { org, admin, adminId } = await company()
+    const res = await request('PATCH', `/v1/organizations/${org.id}/users/${adminId}`, { orgAdmin: false }, admin)
+    assert.equal(json(res).code, 'last_org_admin')
+  })
+
+  test('Schichten, Rotation und Plan', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const ben = await joinTeam(org.id, team.id, admin, 'ben@muster.de', 'Ben')
+    const clara = await joinTeam(org.id, team.id, admin, 'clara@muster.de', 'Clara')
+
+    const group = ok(await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'Früh', unit: 'day', startDate: '2027-01-04', userIds: [anna.id, ben.id, clara.id] }, admin), 201)
+    const frueh = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Frühdienst', startTime: '06:00', endTime: '14:00', weekdays: 31, breaks: [{ minutes: 30 }], validFrom: '2027-01-04',
+      assignment: 'rotation', rotationGroupId: group.id, critical: true,
+    }, admin), 201)
+    ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Feiertagsbereitschaft', kind: 'holiday', startTime: '09:00', endTime: '13:00', validFrom: '2027-01-01', assignment: 'shift', sourceShiftId: frueh.id,
+    }, admin), 201)
+
+    const plan = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-08`, undefined, ben.token))
+    const name = (id: string) => plan.people.find((p: any) => p.id === id)?.displayName
+    assert.deepEqual(plan.entries.map((e: any) => name(e.userId)), ['Anna', 'Ben', 'Clara', 'Anna', 'Ben'])
+    assert.equal(plan.entries[0].workMinutes, 450)
+
+    // Ostermontag: Feiertagsbereitschaft für die Person, die Frühdienst gehabt hätte (A)
+    const easter = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-03-29&to=2027-03-29`, undefined, admin))
+    assert.equal(easter.holidays[0].key, 'easter_monday')
+    assert.deepEqual(easter.entries.map((e: any) => [e.kind, e.userId]), [['holiday', anna.id]])
+
+    // Eigene Schichten
+    const mine = ok(await request('GET', '/v1/me/plan?from=2027-01-04&to=2027-01-15', undefined, anna.token))
+    assert.deepEqual(mine.entries.map((e: any) => e.date), ['2027-01-04', '2027-01-07', '2027-01-12', '2027-01-15'])
+    assert.equal(mine.entries[0].shiftName, 'Frühdienst')
+
+    // Manuelle Änderung durch Admin
+    ok(await request('PUT', `/v1/teams/${team.id}/plan/overrides`, { shiftId: frueh.id, date: '2027-01-04', userId: clara.id }, admin))
+    const changed = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-04`, undefined, admin))
+    assert.equal(changed.entries[0].userId, clara.id)
+    assert.equal(changed.entries[0].reason, 'manual')
+    assert.equal((await request('PUT', `/v1/teams/${team.id}/plan/overrides`, { shiftId: frueh.id, date: '2027-01-04', userId: clara.id }, anna.token)).statusCode, 403)
+
+    // Neue Person ab Stichtag: weiter nach der zuletzt eingeteilten Person
+    const dirk = await joinTeam(org.id, team.id, admin, 'dirk@muster.de', 'Dirk')
+    ok(await request('PUT', `/v1/rotation-groups/${group.id}/members`, { validFrom: '2027-01-11', userIds: [anna.id, ben.id, clara.id, dirk.id] }, admin))
+    const after = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-11&to=2027-01-13`, undefined, admin))
+    assert.deepEqual(after.entries.map((e: any) => e.userId), [clara.id, dirk.id, anna.id])
+
+    // Zu langer Zeitraum
+    assert.equal((await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-01&to=2028-12-31`, undefined, admin)).statusCode, 400)
+  })
+
+  test('Schicht ab Stichtag ändern: Vergangenheit bleibt', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Pforte' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const shift = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Pforte', startTime: '08:00', endTime: '16:00', weekdays: 127, validFrom: '2027-01-01', assignment: 'fixed', userId: anna.id,
+    }, admin), 201)
+    const next = ok(await request('PATCH', `/v1/shifts/${shift.id}`, { startTime: '07:00', effectiveFrom: '2027-02-01' }, admin))
+    assert.notEqual(next.id, shift.id)
+    const plan = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-31&to=2027-02-01`, undefined, admin))
+    assert.deepEqual(plan.entries.map((e: any) => e.start), ['2027-01-31T08:00:00+01:00', '2027-02-01T07:00:00+01:00'])
+    // Person muss im Team sein
+    const outsider = await request('POST', `/v1/teams/${team.id}/shifts`, { name: 'X', startTime: '08:00', endTime: '16:00', validFrom: '2027-01-01', assignment: 'fixed', userId: '00000000-0000-4000-8000-000000000000' }, admin)
+    assert.equal(outsider.statusCode, 400)
+  })
+
+  test('Eigene freie Tage und Feiertage des Teams', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Büro' }, admin), 201)
+    ok(await request('POST', `/v1/organizations/${org.id}/custom-holidays`, { kind: 'extra', date: '2027-12-24', yearly: true, name: 'Heiligabend' }, admin), 201)
+    ok(await request('POST', `/v1/organizations/${org.id}/custom-holidays`, { kind: 'suppress', holidayKey: 'corpus_christi', teamId: team.id }, admin), 201)
+    const list = ok(await request('GET', `/v1/teams/${team.id}/holidays?year=2028`, undefined, admin))
+    assert.equal(list.subdivision, 'DE-NW')
+    assert.ok(list.holidays.some((h: any) => h.date === '2028-12-24' && h.name === 'Heiligabend'))
+    assert.ok(!list.holidays.some((h: any) => h.key === 'corpus_christi'))
+    ok(await request('PATCH', `/v1/teams/${team.id}`, { holidaySubdivision: 'DE-BE' }, admin))
+    const berlin = ok(await request('GET', `/v1/teams/${team.id}/holidays?year=2027`, undefined, admin))
+    assert.ok(berlin.holidays.some((h: any) => h.key === 'womens_day'))
+  })
+
+  test('Anmelden, Token erneuern, Passwort vergessen', async () => {
+    const { admin } = await company()
+    assert.equal((await request('POST', '/v1/auth/login', { email: 'olga@muster.de', password: 'falsch-falsch' })).statusCode, 401)
+    const session = ok(await request('POST', '/v1/auth/login', { email: 'OLGA@muster.de', password: PASSWORD }))
+    const refreshed = ok(await request('POST', '/v1/auth/refresh', { refreshToken: session.refreshToken }))
+    assert.notEqual(refreshed.refreshToken, session.refreshToken)
+
+    mails.length = 0
+    ok(await request('POST', '/v1/auth/password/forgot', { email: 'olga@muster.de' }), 204)
+    const token = linkToken(await waitForMail(), 'passwort')
+    const reset = ok(await request('POST', '/v1/auth/password/reset', { token, password: 'Neues-Passwort-1' }))
+    assert.ok(reset.accessToken)
+    // Alle anderen Geräte sind abgemeldet
+    assert.equal((await request('GET', '/v1/me', undefined, admin)).statusCode, 401)
+  })
+
+  test('Gesperrte Firma: keine Anmeldung', async () => {
+    const { org, sys } = await company()
+    ok(await request('PATCH', `/v1/organizations/${org.id}`, { blocked: true }, sys))
+    const res = await request('POST', '/v1/auth/login', { email: 'olga@muster.de', password: PASSWORD })
+    assert.equal(json(res).code, 'organization_blocked')
+  })
+
+  test('Microsoft: Einladung annehmen, danach anmelden; fremdes Konto nicht verbunden', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    mails.length = 0
+    ok(await request('POST', `/v1/organizations/${org.id}/invitations`, { email: 'mia@muster.de', teamId: team.id }, admin), 201)
+    const invitation = linkToken(await waitForMail(), 'einladung')
+
+    const flow = async (mode: string, code: string, extra: object = {}, token?: string) => {
+      const start = ok(await request('POST', '/v1/auth/microsoft/start', { mode, ...extra }, token))
+      const state = new URL(start.url).searchParams.get('state')!
+      const cb = await request('GET', `/v1/auth/microsoft/callback?code=${code}&state=${state}`)
+      assert.equal(cb.statusCode, 302)
+      return new URLSearchParams(new URL(cb.headers.location as string).hash.slice(1))
+    }
+    msIdentities.set('mia', { tenantId: 'tenant-1', subject: 'sub-mia', name: 'Mia Muster', email: 'mia@muster.de' })
+    const back = await flow('invite', 'mia', { invitationToken: invitation })
+    const session = ok(await request('POST', '/v1/auth/microsoft/complete', { result: back.get('ergebnis') }))
+    assert.equal(session.user.displayName, 'Mia Muster')
+    assert.deepEqual(session.user.providers, ['microsoft'])
+
+    const login = await flow('login', 'mia')
+    assert.ok(ok(await request('POST', '/v1/auth/microsoft/complete', { result: login.get('ergebnis') })).accessToken)
+
+    // Gleiche E-Mail-Adresse, aber anderes Microsoft-Konto: kein Zugang (nie über die Adresse verbinden)
+    msIdentities.set('fake', { tenantId: 'tenant-2', subject: 'sub-x', email: 'olga@muster.de' })
+    assert.equal((await flow('login', 'fake')).get('fehler'), 'identity_not_linked')
+
+    // Verbinden aus dem angemeldeten Konto
+    const link = await flow('link', 'fake', {}, admin)
+    ok(await request('POST', '/v1/auth/microsoft/complete', { result: link.get('ergebnis') }), 204)
+    assert.deepEqual(ok(await request('GET', '/v1/me', undefined, admin)).user.providers.sort(), ['email', 'microsoft'])
+  })
+})

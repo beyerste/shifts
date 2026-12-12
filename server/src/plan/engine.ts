@@ -1,0 +1,312 @@
+/**
+ * Planberechnung: aus Regeln (Schichten, Rotationen, Feiertage) und Ausnahmen (manuelle Änderung, Tausch,
+ * Vertretung, Abwesenheit) den Plan für einen Zeitraum bestimmen. Rein rechnend, ohne Datenbank.
+ * Die Regeln und ihre Prüfwerte stehen in docs/planregeln.md; test/plan.test.ts prüft genau diese Werte.
+ */
+import { holidaysForYear, type CustomHoliday, type Holiday } from '../holidays/calc.ts'
+import {
+  addDays,
+  countWeekdays,
+  dayNumber,
+  eachDay,
+  hasWeekday,
+  mondayOf,
+  minutesOf,
+  weekday,
+  zonedTime,
+  formatZoned,
+  type IsoDate,
+} from './dates.ts'
+
+export type HolidayMode = 'holiday_shifts' | 'off' | 'regular' | 'per_shift'
+
+export type Shift = {
+  id: string
+  name: string
+  color: string
+  kind: 'regular' | 'holiday'
+  /** "HH:MM" */
+  startTime: string
+  endTime: string
+  /** Bit 0 = Montag … Bit 6 = Sonntag; nur normale Schichten */
+  weekdays: number
+  breaks: { minutes: number; start?: string }[]
+  validFrom: IsoDate
+  validTo: IsoDate | null
+  critical: boolean
+  onHoliday: 'skip' | 'run'
+  holidayScope: 'all' | 'selected'
+  holidayKeys: string[]
+  holidayWorks: boolean
+  assignment: 'fixed' | 'rotation' | 'shift' | 'none'
+  userId: string | null
+  rotationGroupId: string | null
+  sourceShiftId: string | null
+  rotationOffset: number
+  sort?: number
+}
+
+export type RotationGroup = {
+  id: string
+  unit: 'day' | 'week' | 'holiday'
+  length: number
+  /** Abschnitte nach Stichtag aufsteigend; der erste beginnt am Startdatum der Gruppe */
+  segments: { validFrom: IsoDate; userIds: string[] }[]
+}
+
+export type Override = { shiftId: string; date: IsoDate; reason: 'manual' | 'swap' | 'cover'; userId: string | null }
+export type Absence = { userId: string; from: IsoDate; to: IsoDate; kind: 'vacation' | 'sick' }
+
+export type TeamRules = {
+  timezone: string
+  holidayMode: HolidayMode
+  subdivision: string | null
+  customHolidays: CustomHoliday[]
+  shifts: Shift[]
+  groups: RotationGroup[]
+  overrides?: Override[]
+  absences?: Absence[]
+}
+
+export type EntryStatus = 'assigned' | 'dropped' | 'unstaffed' | 'open'
+
+export type Entry = {
+  date: IsoDate
+  shiftId: string
+  kind: 'regular' | 'holiday'
+  start: string
+  end: string
+  durationMinutes: number
+  workMinutes: number
+  critical: boolean
+  /** Wer den Einsatz hat (nach allen Ausnahmen), null = niemand */
+  userId: string | null
+  /** Eingeteilt vor Berücksichtigung von Abwesenheiten */
+  plannedUserId: string | null
+  status: EntryStatus
+  /** Letzte Ausnahme, die die Besetzung geändert hat */
+  reason?: Override['reason']
+  /** Abwesenheit der eingeteilten Person (Art nur für Admins und die Person selbst) */
+  absence?: { userId: string; kind: Absence['kind'] }
+}
+
+export type Plan = { from: IsoDate; to: IsoDate; holidays: Holiday[]; entries: Entry[] }
+
+export function createPlanner(rules: TeamRules) {
+  const shiftsById = new Map(rules.shifts.map((s) => [s.id, s]))
+  const groupsById = new Map(rules.groups.map((g) => [g.id, { ...g, segments: [...g.segments].sort((a, b) => a.validFrom.localeCompare(b.validFrom)) }]))
+  const holidayYears = new Map<number, Map<IsoDate, Holiday>>()
+  const startPosMemo = new Map<string, number>()
+
+  const holidaysOfYear = (y: number) => {
+    let m = holidayYears.get(y)
+    if (!m) {
+      m = new Map(holidaysForYear(y, rules.subdivision, rules.customHolidays).map((h) => [h.date, h]))
+      holidayYears.set(y, m)
+    }
+    return m
+  }
+  const holidayOn = (date: IsoDate): Holiday | undefined => holidaysOfYear(Number(date.slice(0, 4))).get(date)
+
+  const inScope = (shift: Shift, h: Holiday) => shift.holidayScope === 'all' || shift.holidayKeys.includes(h.key)
+  const validOn = (shift: Shift, date: IsoDate) => date >= shift.validFrom && (shift.validTo === null || date <= shift.validTo)
+
+  /** Feiertage im Geltungsbereich einer Feiertagsschicht in [from, to) */
+  const countHolidays = (shift: Shift, from: IsoDate, to: IsoDate) => {
+    let count = 0
+    for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
+      for (const h of holidaysOfYear(y).values()) if (h.date >= from && h.date < to && inScope(shift, h)) count++
+    }
+    return count
+  }
+
+  /** Letzter Tag vor `before` (und ab `from`), an dem die Rotation für diese Schicht weiterzählt */
+  const lastCountedDay = (group: RotationGroup, shift: Shift, from: IsoDate, before: IsoDate): IsoDate | undefined => {
+    if (before <= from) return undefined
+    if (group.unit === 'week') return addDays(before, -1)
+    if (group.unit === 'holiday') {
+      let last: IsoDate | undefined
+      for (let y = Number(from.slice(0, 4)); y <= Number(before.slice(0, 4)); y++) {
+        for (const h of holidaysOfYear(y).values()) if (h.date >= from && h.date < before && inScope(shift, h) && (!last || h.date > last)) last = h.date
+      }
+      return last
+    }
+    const mask = rotationMask(shift)
+    for (let d = addDays(before, -1); d >= from; d = addDays(d, -1)) if (hasWeekday(mask, d)) return d
+    return undefined
+  }
+
+  /** Feiertagsschichten zählen eine tägliche Rotation über alle Wochentage */
+  const rotationMask = (shift: Shift) => (shift.kind === 'holiday' ? 127 : shift.weekdays)
+
+  /** Gezählte Perioden seit Beginn eines Abschnitts */
+  const periods = (group: RotationGroup, shift: Shift, from: IsoDate, date: IsoDate) => {
+    let k: number
+    if (group.unit === 'week') k = (dayNumber(mondayOf(date)) - dayNumber(mondayOf(from))) / 7
+    else if (group.unit === 'holiday') k = countHolidays(shift, from, date)
+    else k = countWeekdays(rotationMask(shift), from, date)
+    return Math.floor(k / group.length)
+  }
+
+  /** Startposition eines Abschnitts: weiter mit der Person nach der zuletzt eingeteilten (planregeln.md, Abschnitt 2) */
+  const startPos = (group: RotationGroup, shift: Shift, index: number): number => {
+    if (index === 0) return 0
+    const memoKey = `${group.id}|${shift.id}|${index}`
+    const cached = startPosMemo.get(memoKey)
+    if (cached !== undefined) return cached
+    const prev = group.segments[index - 1]!
+    const seg = group.segments[index]!
+    let result = 0
+    const last = lastCountedDay(group, shift, prev.validFrom, seg.validFrom)
+    if (last) {
+      const n = prev.userIds.length
+      const lastPos = (startPos(group, shift, index - 1) + periods(group, shift, prev.validFrom, last)) % n
+      const lastUser = prev.userIds[lastPos]!
+      if (seg.userIds.includes(lastUser)) {
+        // Zuletzt eingeteilte Person ist weiter dabei: weiter mit der nächsten in der neuen Reihenfolge
+        result = (seg.userIds.indexOf(lastUser) + 1) % seg.userIds.length
+      } else {
+        // Sie ist nicht mehr dabei: wer in der alten Reihenfolge als Nächstes dran gewesen wäre
+        for (let j = 1; j < n; j++) {
+          const at = seg.userIds.indexOf(prev.userIds[(lastPos + j) % n]!)
+          if (at >= 0) {
+            result = at
+            break
+          }
+        }
+      }
+    }
+    startPosMemo.set(memoKey, result)
+    return result
+  }
+
+  const rotationAssignee = (group: RotationGroup, shift: Shift, offset: number, date: IsoDate): string | null => {
+    let index = -1
+    for (let i = 0; i < group.segments.length; i++) if (group.segments[i]!.validFrom <= date) index = i
+    if (index < 0) return null
+    const seg = group.segments[index]!
+    const n = seg.userIds.length
+    const pos = (((startPos(group, shift, index) + periods(group, shift, seg.validFrom, date) + offset) % n) + n) % n
+    return seg.userIds[pos] ?? null
+  }
+
+  /** Besetzung nach Regeln (ohne Ausnahmen, ohne Feiertage) */
+  const ruleAssignee = (shift: Shift, date: IsoDate, depth = 0): string | null => {
+    switch (shift.assignment) {
+      case 'fixed':
+        return shift.userId
+      case 'rotation': {
+        const group = shift.rotationGroupId ? groupsById.get(shift.rotationGroupId) : undefined
+        return group ? rotationAssignee(group, shift, shift.rotationOffset, date) : null
+      }
+      case 'shift': {
+        // Wer die angegebene Schicht an diesem Tag ohne Feiertag gehabt hätte
+        const source = shift.sourceShiftId ? shiftsById.get(shift.sourceShiftId) : undefined
+        if (!source || depth > 3 || source.kind !== 'regular' || !validOn(source, date) || !hasWeekday(source.weekdays, date)) return null
+        return ruleAssignee(source, date, depth + 1)
+      }
+      default:
+        return null
+    }
+  }
+
+  /** Findet die Schicht an diesem Tag statt? */
+  const occurs = (shift: Shift, date: IsoDate, holiday: Holiday | undefined): boolean => {
+    if (!validOn(shift, date)) return false
+    if (shift.kind === 'holiday') {
+      return !!holiday && (rules.holidayMode === 'holiday_shifts' || rules.holidayMode === 'per_shift') && inScope(shift, holiday) && shift.holidayWorks
+    }
+    if (!hasWeekday(shift.weekdays, date)) return false
+    if (!holiday) return true
+    if (rules.holidayMode === 'regular') return true
+    if (rules.holidayMode === 'per_shift') return shift.onHoliday === 'run'
+    return false
+  }
+
+  const overrides = new Map<string, Override[]>()
+  for (const o of rules.overrides ?? []) {
+    const key = `${o.shiftId}|${o.date}`
+    overrides.set(key, [...(overrides.get(key) ?? []), o])
+  }
+  const ORDER: Override['reason'][] = ['manual', 'swap', 'cover']
+
+  const absenceOf = (userId: string, date: IsoDate) => (rules.absences ?? []).find((a) => a.userId === userId && a.from <= date && a.to >= date)
+
+  const timing = (shift: Shift, date: IsoDate) => {
+    const startMin = minutesOf(shift.startTime)
+    const endMin = minutesOf(shift.endTime)
+    const start = zonedTime(date, startMin, rules.timezone)
+    const end = zonedTime(endMin <= startMin ? addDays(date, 1) : date, endMin, rules.timezone)
+    const durationMinutes = Math.round((end.getTime() - start.getTime()) / 60_000)
+    const breakMinutes = shift.breaks.reduce((sum, b) => sum + b.minutes, 0)
+    return {
+      start: formatZoned(start, rules.timezone),
+      end: formatZoned(end, rules.timezone),
+      durationMinutes,
+      workMinutes: Math.max(0, durationMinutes - breakMinutes),
+    }
+  }
+
+  const entryFor = (shift: Shift, date: IsoDate): Entry => {
+    let userId = ruleAssignee(shift, date)
+    let reason: Override['reason'] | undefined
+    const list = overrides.get(`${shift.id}|${date}`) ?? []
+    for (const r of ORDER) {
+      const o = list.find((x) => x.reason === r)
+      if (o) {
+        userId = o.userId
+        reason = r
+      }
+    }
+    const absence = userId ? absenceOf(userId, date) : undefined
+    let status: EntryStatus
+    if (userId && !absence) status = 'assigned'
+    else if (shift.critical) status = 'unstaffed'
+    else status = absence ? 'dropped' : 'open'
+    return {
+      date,
+      shiftId: shift.id,
+      kind: shift.kind,
+      ...timing(shift, date),
+      critical: shift.critical,
+      userId: absence ? null : userId,
+      plannedUserId: userId,
+      status,
+      ...(reason ? { reason } : {}),
+      ...(absence ? { absence: { userId: absence.userId, kind: absence.kind } } : {}),
+    }
+  }
+
+  const sorted = [...rules.shifts].sort(
+    (a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name),
+  )
+
+  return {
+    holidayOn,
+    ruleAssignee,
+    /** Plan für [from, to], beide Enden eingeschlossen */
+    plan(from: IsoDate, to: IsoDate): Plan {
+      const entries: Entry[] = []
+      const holidays: Holiday[] = []
+      for (const date of eachDay(from, to)) {
+        const holiday = holidayOn(date)
+        if (holiday) holidays.push(holiday)
+        for (const shift of sorted) if (occurs(shift, date, holiday)) entries.push(entryFor(shift, date))
+      }
+      return { from, to, holidays, entries }
+    },
+  }
+}
+
+/** Urlaubstage: Arbeitstage des Teams ohne Feiertage (planregeln.md, Abschnitt 5) */
+export function vacationDays(from: IsoDate, to: IsoDate, workdays: number, holidayOn: (d: IsoDate) => Holiday | undefined): number {
+  let count = 0
+  for (const d of eachDay(from, to)) if (workdays & (1 << weekday(d)) && !holidayOn(d)) count++
+  return count
+}
+
+/** Vorschläge für eine Vertretung: anwesende Personen ohne anderen Einsatz an diesem Tag */
+export function coverCandidates(entries: Entry[], date: IsoDate, members: string[], absences: Absence[] = []): string[] {
+  const busy = new Set(entries.filter((e) => e.date === date && e.plannedUserId).map((e) => e.plannedUserId!))
+  return members.filter((m) => !busy.has(m) && !absences.some((a) => a.userId === m && a.from <= date && a.to >= date))
+}
