@@ -120,7 +120,8 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Geordnete Liste von Personen und ein Rhythmus: täglich, wöchentlich, alle *n* Tage oder Wochen.
 - Startdatum, ab dem die Reihenfolge gilt.
 - Eine Rotationsgruppe kann mehrere Schichten bedienen. Beispiel: Früh- und Spätdienst nutzen dieselbe Gruppe mit Versatz, damit dieselbe Person nicht beide hat.
-- Änderungen an der Gruppe (Person kommt hinzu oder geht) gelten ab einem Stichtag; die Vergangenheit bleibt unverändert.
+- Tägliche Rotation zählt nur Tage, an denen die Schicht stattfindet (bei Mo–Fr also keine Wochenenden); wöchentliche Rotation zählt Kalenderwochen. Feiertage, Urlaub und Krankheit halten die Rotation nicht an.
+- Änderungen an der Gruppe (Person kommt hinzu oder geht) gelten ab einem Stichtag; die Vergangenheit bleibt unverändert. Ab dem Stichtag geht es mit der Person weiter, die nach der zuletzt eingeteilten kommt.
 
 ### Tausch
 
@@ -193,14 +194,14 @@ Der Plan wird **nicht** für Monate im Voraus als fertige Tabelle gespeichert. G
 3. Ausnahmen anwenden, in dieser Reihenfolge: manuelle Änderung, Tausch, Abwesenheit (Urlaub, Krankheit).
 4. Ist die Person abwesend, rückt niemand automatisch nach:
    - normale Schicht: Der Einsatz **fällt aus**, ohne Vertretung.
-   - wichtige Schicht: Der Einsatz ist **unbesetzt** und wird hervorgehoben, bis ein Team-Admin eine **Vertretung** einträgt. Die Seite schlägt dafür Personen vor, die an dem Tag da sind und keine überschneidende Schicht haben.
+   - wichtige Schicht: Der Einsatz ist **unbesetzt** und wird hervorgehoben, bis ein Team-Admin eine **Vertretung** einträgt. Die Seite schlägt dafür Personen vor, die an dem Tag da sind und keinen anderen Einsatz haben.
 5. Aufgaben den Einsätzen bzw. Personen zuordnen; an jedem Tag einer Krankmeldung die Aufgaben der kranken Person auf die anwesenden Personen neu verteilen.
 
 Vorteile: Änderungen an Regeln wirken sofort, ohne dass Daten neu erzeugt werden müssen, und der Plan ist beliebig weit in die Zukunft sichtbar. Damit die Vergangenheit stabil bleibt, gelten Regeländerungen immer erst ab einem Stichtag (alte Fassung bekommt ein Enddatum, neue Fassung ein Startdatum).
 
 Die Berechnung liegt nur im Server. Web und Apps zeigen das Ergebnis an und rechnen nicht selbst.
 
-Für jeden Rechenweg kommen Prüfwerte in eine eigene Datei (`docs/planregeln.md`), ähnlich `docs/planungsseite.md` bei Pfadra, damit die Regeln testbar sind.
+Die genauen Rechenregeln mit Prüfwerten stehen in [`planregeln.md`](planregeln.md), ähnlich `docs/planungsseite.md` bei Pfadra. Die Server-Tests prüfen genau diese Werte.
 
 ## Datenmodell
 
