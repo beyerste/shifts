@@ -151,7 +151,8 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 ### Urlaub
 
 - Jedes Mitglied trägt Urlaub im Kalender ein. Ein Team-Admin gibt ihn frei oder lehnt ihn ab.
-- Ist die Person in mehreren Teams, braucht der Antrag die Freigabe in jedem betroffenen Team.
+- Ist die Person in mehreren Teams, braucht der Antrag die Freigabe in jedem betroffenen Team. Lehnt ein Team ab, ist der Antrag abgelehnt; wirksam wird er erst, wenn alle Teams freigegeben haben.
+- Eigener Urlaub lässt sich zurückziehen, solange er nicht vorbei ist. Zwei Abwesenheiten im selben Zeitraum gibt es nicht.
 - **Hinweis beim Antrag:** Würde eine wichtige Schicht durch den Urlaub unbesetzt, zeigt der Antrag das dem Admin an. Es gibt keine automatische Sperre, der Admin entscheidet.
 - Urlaubstage zählen nach den Arbeitstagen des Teams (Team-Einstellung, Standard Mo–Fr), ohne Feiertage.
 - Freigegebener Urlaub wird im Plan berücksichtigt (siehe [Wie der Plan entsteht](#wie-der-plan-entsteht)).
@@ -162,12 +163,14 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Die betroffenen Einsätze erscheinen als „fällt aus“, die **Aufgaben aller Tage der Krankmeldung** werden auf die anwesenden Personen der Rotation bzw. Schicht neu verteilt. Wird die Krankmeldung verlängert oder verkürzt, passt sich die Verteilung an.
 - Alle Team-Admins bekommen sofort eine **Nachricht, dass die Planung geprüft werden muss**, besonders bei wichtigen Schichten.
 - Die Person kann sich gesund melden; ein Admin kann eine Krankmeldung zurücknehmen.
+- Gesund melden beendet die Krankmeldung gestern; beginnt sie erst heute oder später, entfällt sie. Verlängern oder verkürzen darf, wer auch krankmelden darf; bei einer Verlängerung bekommen die Admins erneut eine Nachricht.
 
 ### Vertretungen
 
 - Vertretungen gibt es **nur für wichtige Schichten**, und nur ein Team-Admin trägt sie ein.
 - Fällt eine wichtige Schicht durch Urlaub oder Krankheit aus, sehen die Admins sie als unbesetzt (Admin-Übersicht und Nachricht) und wählen eine Vertretung aus den vorgeschlagenen Personen.
 - Die Vertretung bekommt eine Benachrichtigung; der Einsatz erscheint in ihren Schichten mit dem Vermerk „Vertretung“.
+- Wichtige Schichten der nächsten 7 Tage, die niemand hat, melden sich bei den Team-Admins (pro Einsatz einmal).
 
 ### Ansichten
 
