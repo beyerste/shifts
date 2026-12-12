@@ -5,8 +5,9 @@ import { addDays, days, formatDate, hours, timeOf, todayIso } from '../dates'
 import { localized, useI18n } from '../i18n'
 import { Link } from '../router'
 import { useApp } from '../state'
-import type { MyEntry, MyPlan } from '../types'
+import type { MyEntry, MyPlan, MyTask } from '../types'
 import { SwapDialog, SwapInbox } from './Swaps'
+import { TaskCheck } from './Tasks'
 
 const SPAN = 28
 
@@ -27,6 +28,8 @@ export function MyShiftsPage() {
     list.push(e)
     byDate.set(e.date, list)
   }
+  const tasksByDate = new Map<string, MyTask[]>()
+  for (const x of plan.data?.tasks ?? []) tasksByDate.set(x.date, [...(tasksByDate.get(x.date) ?? []), x])
   const holidayNames = (date: string) => {
     const names = new Set<string>()
     for (const list of Object.values(plan.data?.holidays ?? {})) for (const h of list) if (h.date === date) names.add(localized(h.name, locale))
@@ -66,7 +69,8 @@ export function MyShiftsPage() {
           {days(from, to).map((date) => {
             const entries = byDate.get(date) ?? []
             const holidays = holidayNames(date)
-            if (!entries.length && !holidays.length) return null
+            const tasks = tasksByDate.get(date) ?? []
+            if (!entries.length && !holidays.length && !tasks.length) return null
             return (
               <li key={date} className={date === todayIso() ? 'day-row today' : 'day-row'}>
                 <div className="day-label">
@@ -101,12 +105,23 @@ export function MyShiftsPage() {
                     )
                   })}
                 </ul>
+                {tasks.length ? (
+                  <ul className="plain task-list" aria-label={t('task.title')}>
+                    {tasks.map((x) => (
+                      <li key={x.taskId}>
+                        <TaskCheck task={x} label={x.name} onChanged={() => undefined} />
+                        {x.reassigned ? <span className="badge small">{t('task.reassigned')}</span> : null}
+                        {plan.data!.teams.length > 1 ? <span className="muted small"> · {x.teamName}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </li>
             )
           })}
         </ol>
       ) : null}
-      {plan.data && plan.data.entries.length === 0 ? <p className="muted">{t('my.empty')}</p> : null}
+      {plan.data && plan.data.entries.length === 0 && plan.data.tasks.length === 0 ? <p className="muted">{t('my.empty')}</p> : null}
       {swapping ? (
         <SwapDialog
           entry={swapping}

@@ -133,10 +133,41 @@ export type TeamPlan = {
   entries: Entry[]
   shifts: { id: string; name: string; color: string; kind: 'regular' | 'holiday'; critical: boolean; startTime: string; endTime: string }[]
   people: { id: string; displayName: string; color: string }[]
+  tasks: PlannedTask[]
+}
+
+export type Task = {
+  id: string
+  name: string
+  description: string | null
+  weekdays: number
+  validFrom: string
+  validTo: string | null
+  onHoliday: 'skip' | 'run'
+  requiresConfirmation: boolean
+  target: 'shift' | 'rotation' | 'shift_rotation'
+  shiftId: string | null
+  rotationGroupId: string | null
+  shiftIds: string[]
+}
+
+export type PlannedTask = {
+  taskId: string
+  date: string
+  userId: string | null
+  plannedUserId: string | null
+  status: 'assigned' | 'open'
+  reassigned?: true
+  shiftId?: string
+  name: string
+  requiresConfirmation: boolean
+  done: boolean
+  doneBy: string | null
 }
 
 export type MyEntry = Entry & { teamId: string; teamName: string; teamColor: string; shiftName: string; shiftColor: string }
-export type MyPlan = { from: string; to: string; entries: MyEntry[]; holidays: Record<string, Holiday[]>; teams: { id: string; name: string; color: string }[] }
+export type MyTask = PlannedTask & { teamId: string; teamName: string }
+export type MyPlan = { from: string; to: string; entries: MyEntry[]; tasks: MyTask[]; holidays: Record<string, Holiday[]>; teams: { id: string; name: string; color: string }[] }
 
 export type Regions = { regions: { code: string; name: { de: string; en: string } }[]; holidays: { key: string; name: { de: string; en: string } }[] }
 

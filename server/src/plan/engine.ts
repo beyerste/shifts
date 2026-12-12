@@ -59,6 +59,37 @@ export type RotationGroup = {
   segments: { validFrom: IsoDate; userIds: string[] }[]
 }
 
+/** Aufgabe: an eine Schicht gebunden, an eine Rotation aus Personen oder an eine Rotation aus Schichten */
+export type Task = {
+  id: string
+  name: string
+  /** Bit 0 = Montag … Bit 6 = Sonntag */
+  weekdays: number
+  validFrom: IsoDate
+  validTo: IsoDate | null
+  onHoliday: 'skip' | 'run'
+  requiresConfirmation: boolean
+  target: 'shift' | 'rotation' | 'shift_rotation'
+  shiftId: string | null
+  rotationGroupId: string | null
+  /** Nur bei shift_rotation: Reihenfolge der Schichten, eine pro fälligem Tag */
+  shiftIds: string[]
+}
+
+export type TaskEntry = {
+  taskId: string
+  date: IsoDate
+  /** Wer die Aufgabe hat, null = offen */
+  userId: string | null
+  /** Wer sie ohne Abwesenheit gehabt hätte */
+  plannedUserId: string | null
+  status: 'assigned' | 'open'
+  /** Wegen Abwesenheit an eine andere Person gegangen */
+  reassigned?: true
+  /** Bei shift_rotation: die Schicht dieses Tages */
+  shiftId?: string
+}
+
 export type Override = { shiftId: string; date: IsoDate; reason: 'manual' | 'swap' | 'cover'; userId: string | null }
 export type Absence = { userId: string; from: IsoDate; to: IsoDate; kind: 'vacation' | 'sick' }
 
@@ -290,9 +321,63 @@ export function createPlanner(rules: TeamRules) {
     (a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name),
   )
 
+  /** Aufgaben im Zeitraum (planregeln.md, Abschnitt 6); `entries` ist der Plan desselben Zeitraums */
+  const planTasks = (tasks: Task[], entries: Entry[], from: IsoDate, to: IsoDate): TaskEntry[] => {
+    const entryOf = new Map(entries.map((e) => [`${e.shiftId}|${e.date}`, e]))
+    const result: TaskEntry[] = []
+    for (const task of tasks) {
+      // Für die Rotation über Personen zählt die Aufgabe wie eine Schicht mit ihren Wochentagen
+      const pseudo = { id: `task:${task.id}`, kind: 'regular', weekdays: task.weekdays } as Shift
+      for (const date of eachDay(from, to)) {
+        if (date < task.validFrom || (task.validTo && date > task.validTo) || !hasWeekday(task.weekdays, date)) continue
+        if (task.onHoliday === 'skip' && holidayOn(date)) continue
+        if (task.target === 'rotation') {
+          const group = task.rotationGroupId ? groupsById.get(task.rotationGroupId) : undefined
+          const planned = group ? rotationAssignee(group, pseudo, 0, date) : null
+          let userId = planned
+          let reassigned = false
+          if (planned && absenceOf(planned, date)) {
+            // Nächste anwesende Person in der Reihenfolge der Rotation
+            const seg = [...group!.segments].reverse().find((s) => s.validFrom <= date)!
+            const at = seg.userIds.indexOf(planned)
+            userId = null
+            for (let j = 1; j < seg.userIds.length; j++) {
+              const next = seg.userIds[(at + j) % seg.userIds.length]!
+              if (!absenceOf(next, date)) {
+                userId = next
+                break
+              }
+            }
+            reassigned = true
+          }
+          result.push({ taskId: task.id, date, userId, plannedUserId: planned, status: userId ? 'assigned' : 'open', ...(reassigned && userId ? { reassigned: true as const } : {}) })
+          continue
+        }
+        // An eine Schicht gebunden (fest oder reihum): wer den Einsatz hat, nach allen Ausnahmen und mit Vertretung
+        let shiftId = task.shiftId
+        if (task.target === 'shift_rotation') {
+          if (!task.shiftIds.length) continue
+          shiftId = task.shiftIds[countWeekdays(task.weekdays, task.validFrom, date) % task.shiftIds.length]!
+        }
+        const entry = shiftId ? entryOf.get(`${shiftId}|${date}`) : undefined
+        if (!entry) continue
+        result.push({
+          taskId: task.id,
+          date,
+          userId: entry.userId,
+          plannedUserId: entry.plannedUserId,
+          status: entry.userId ? 'assigned' : 'open',
+          ...(task.target === 'shift_rotation' ? { shiftId: shiftId! } : {}),
+        })
+      }
+    }
+    return result
+  }
+
   return {
     holidayOn,
     ruleAssignee,
+    tasks: planTasks,
     /** Plan für [from, to], beide Enden eingeschlossen */
     plan(from: IsoDate, to: IsoDate): Plan {
       const entries: Entry[] = []

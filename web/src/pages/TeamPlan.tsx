@@ -6,8 +6,9 @@ import { localized, useI18n } from '../i18n'
 import { Link } from '../router'
 import { useApp } from '../state'
 import { DayTimeline } from './DayTimeline'
+import { TaskCheck } from './Tasks'
 import { SickDialog } from './Absences'
-import type { CoverCandidate, Entry, Member, Team, TeamPlan } from '../types'
+import type { CoverCandidate, Entry, Member, Team, TeamPlan, PlannedTask } from '../types'
 
 type View = 'day' | 'week' | 'month'
 
@@ -42,6 +43,12 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
   for (const e of plan.data?.entries ?? []) cell.set(`${e.shiftId}|${e.date}`, e)
   // Nur Schichten zeigen, die im Zeitraum vorkommen
   const shifts = (plan.data?.shifts ?? []).filter((s) => range.some((d) => cell.has(`${s.id}|${d}`)))
+  const taskCell = new Map<string, PlannedTask>()
+  const taskRows = new Map<string, string>()
+  for (const x of plan.data?.tasks ?? []) {
+    taskCell.set(`${x.taskId}|${x.date}`, x)
+    taskRows.set(x.taskId, x.name)
+  }
   const openCritical = (plan.data?.entries ?? []).filter((e) => (view !== 'day' || e.date === anchor) && e.critical && (e.status === 'dropped' || e.status === 'unstaffed' || e.status === 'open'))
 
   return (
@@ -96,10 +103,29 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
             admin={admin}
             onEdit={setEditing}
           />
+          {(plan.data.tasks ?? []).some((x) => x.date === anchor) ? (
+            <div className="stack">
+              <h3>{t('task.title')}</h3>
+              <ul className="plain task-list">
+                {plan.data.tasks
+                  .filter((x) => x.date === anchor)
+                  .map((x) => (
+                    <li key={x.taskId}>
+                      {x.userId === me!.user.id || admin ? (
+                        <TaskCheck task={x} label={`${x.name} · ${x.userId ? names.get(x.userId) ?? '?' : t('task.open')}`} onChanged={() => undefined} />
+                      ) : (
+                        <span>{`${x.name} · ${x.userId ? names.get(x.userId) ?? '?' : t('task.open')}`}{x.done ? ' ✓' : ''}</span>
+                      )}
+                      {x.reassigned ? <span className="badge small">{t('task.reassigned')}</span> : null}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ) : null}
         </>
       ) : null}
-      {plan.data && view !== 'day' && shifts.length === 0 ? <p className="muted">{t('plan.empty')}</p> : null}
-      {plan.data && view !== 'day' && shifts.length ? (
+      {plan.data && view !== 'day' && shifts.length === 0 && taskRows.size === 0 ? <p className="muted">{t('plan.empty')}</p> : null}
+      {plan.data && view !== 'day' && (shifts.length || taskRows.size) ? (
         <div className="grid-wrap">
           <table className={`plan-grid ${view}`}>
             <thead>
@@ -140,6 +166,30 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                             {view === 'week' ? label : short}
                           </button>
                         ) : view === 'week' ? label : short}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+              {taskRows.size ? (
+                <tr className="task-head">
+                  <th scope="rowgroup" colSpan={range.length + 1}>
+                    {t('task.title')}
+                  </th>
+                </tr>
+              ) : null}
+              {[...taskRows].map(([taskId, name]) => (
+                <tr key={taskId} className="task-row">
+                  <th scope="row">{name}</th>
+                  {range.map((d) => {
+                    const x = taskCell.get(`${taskId}|${d}`)
+                    if (!x) return <td key={d} className="empty" />
+                    const label = x.userId ? names.get(x.userId) ?? '?' : t('task.open')
+                    const title = [label, x.reassigned ? t('task.reassigned') : '', x.done ? t('task.done') : ''].filter(Boolean).join(' · ')
+                    return (
+                      <td key={d} className={['slot', x.status, x.reassigned ? 'changed' : ''].join(' ')} title={title} style={personStyle(x.userId ? colors.get(x.userId) : undefined)}>
+                        {view === 'week' ? label : x.userId ? initials(label) : '–'}
+                        {x.done ? ' ✓' : ''}
                       </td>
                     )
                   })}

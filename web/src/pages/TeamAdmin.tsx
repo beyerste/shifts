@@ -9,9 +9,10 @@ import type { CustomHoliday, Holiday, HolidayMode, Invitation, InviteResult, Mem
 import { RotationsTab, ShiftsTab } from './ShiftEditor'
 import { AbsencesTab } from './Absences'
 import { SwapsTab } from './Swaps'
+import { TasksTab } from './Tasks'
 
-type Tab = 'members' | 'absences' | 'swaps' | 'shifts' | 'rotations' | 'holidays' | 'settings'
-const TABS: Tab[] = ['members', 'absences', 'swaps', 'shifts', 'rotations', 'holidays', 'settings']
+type Tab = 'members' | 'absences' | 'swaps' | 'shifts' | 'rotations' | 'tasks' | 'holidays' | 'settings'
+const TABS: Tab[] = ['members', 'absences', 'swaps', 'shifts', 'rotations', 'tasks', 'holidays', 'settings']
 
 export function TeamAdminPage({ teamId }: { teamId: string }) {
   const { t } = useI18n()
@@ -47,6 +48,7 @@ export function TeamAdminPage({ teamId }: { teamId: string }) {
         {tab === 'swaps' ? <SwapsTab teamId={teamId} /> : null}
         {tab === 'shifts' ? <ShiftsTab team={team.data} members={members.data} /> : null}
         {tab === 'rotations' ? <RotationsTab team={team.data} members={members.data} /> : null}
+        {tab === 'tasks' ? <TasksTab team={team.data} members={members.data} /> : null}
         {tab === 'holidays' ? <HolidaysTab team={team.data} /> : null}
         {tab === 'settings' ? <SettingsTab team={team.data} onSaved={team.setData} /> : null}
       </div>

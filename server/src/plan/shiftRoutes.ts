@@ -200,6 +200,9 @@ export async function shiftRoutes(app: FastifyInstance): Promise<void> {
         // Feiertagsschichten, die sich auf die alte Fassung beziehen, und Änderungen ab dem Stichtag mitnehmen
         await client.query('UPDATE shifts SET source_shift_id = $2 WHERE source_shift_id = $1 AND (valid_to IS NULL OR valid_to >= $3)', [row.id, created.id, effectiveFrom])
         await client.query('UPDATE plan_overrides SET shift_id = $2 WHERE shift_id = $1 AND date >= $3', [row.id, created.id, effectiveFrom])
+        // Aufgaben hängen an der neuen Fassung
+        await client.query('UPDATE tasks SET shift_id = $2 WHERE shift_id = $1', [row.id, created.id])
+        await client.query('UPDATE tasks SET shift_ids = array_replace(shift_ids, $1::uuid, $2::uuid) WHERE $1::uuid = ANY (shift_ids)', [row.id, created.id])
         await client.query('COMMIT')
       } catch (error) {
         await client.query('ROLLBACK')

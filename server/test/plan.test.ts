@@ -1,7 +1,7 @@
 // Prüfwerte aus docs/planregeln.md. Ändert sich dort ein Wert, ändert er sich hier mit.
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { createPlanner, coverCandidates, vacationDays, type Shift, type TeamRules } from '../src/plan/engine.ts'
+import { createPlanner, coverCandidates, vacationDays, type Shift, type Task, type TeamRules } from '../src/plan/engine.ts'
 import { easterSunday, holidaysForYear, legalHolidays } from '../src/holidays/calc.ts'
 
 const A = 'anna'
@@ -352,5 +352,48 @@ describe('5. Abwesenheit und Vertretung', () => {
 })
 
 describe('6. Aufgaben', () => {
-  test.todo('Aufgaben und ihre Neuverteilung bei Krankheit (Etappe 3)')
+  const post = (over: Partial<Task> = {}): Task => ({
+    id: 'post', name: 'Post holen', weekdays: MO_FR, validFrom: '2027-01-04', validTo: null, onHoliday: 'skip', requiresConfirmation: false,
+    target: 'rotation', shiftId: null, rotationGroupId: 'abc', shiftIds: [], ...over,
+  })
+  const tasks = (rules: TeamRules, task: Task, from = '2027-01-04', to = '2027-01-08') => {
+    const planner = createPlanner(rules)
+    const result: Record<string, string | null> = {}
+    for (const t of planner.tasks([task], planner.plan(from, to).entries, from, to)) result[t.date] = t.userId
+    return result
+  }
+  const sickB = (to: string): TeamRules['absences'] => [{ userId: B, from: '2027-01-05', to, kind: 'sick' }]
+
+  test('Rotation A, B, C täglich, regulär', () => {
+    assert.deepEqual(tasks(team({}), post()), { '2027-01-04': A, '2027-01-05': B, '2027-01-06': C, '2027-01-07': A, '2027-01-08': B })
+  })
+  test('B krank Di–Do: nächste anwesende Person', () => {
+    assert.deepEqual(tasks(team({ absences: sickB('2027-01-07') }), post()), { '2027-01-04': A, '2027-01-05': C, '2027-01-06': C, '2027-01-07': A, '2027-01-08': B })
+  })
+  test('verlängert bis Fr: auch Fr an C', () => {
+    assert.equal(tasks(team({ absences: sickB('2027-01-08') }), post())['2027-01-08'], C)
+  })
+  test('verkürzt auf Di: nur Di an C', () => {
+    assert.deepEqual(tasks(team({ absences: sickB('2027-01-05') }), post()), { '2027-01-04': A, '2027-01-05': C, '2027-01-06': C, '2027-01-07': A, '2027-01-08': B })
+  })
+  test('an eine Schicht gebunden: wer den Einsatz hat; bei Ausfall Vertretung, sonst offen', () => {
+    const base = { shifts: [shift({ id: 'frueh', critical: true })], absences: [{ userId: A, from: '2027-01-04', to: '2027-01-07', kind: 'sick' as const }] }
+    const task = post({ target: 'shift', shiftId: 'frueh', rotationGroupId: null })
+    const withCover = team({ ...base, overrides: [{ shiftId: 'frueh', date: '2027-01-04', reason: 'cover', userId: C }] })
+    const result = tasks(withCover, task)
+    assert.equal(result['2027-01-04'], C)
+    assert.equal(result['2027-01-05'], B)
+    assert.equal(result['2027-01-07'], null)
+  })
+  test('Rotation über Schichten: Mo Früh, Di Spät, …', () => {
+    const rules = team({ shifts: [shift({ id: 'frueh' }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', rotationOffset: 1 })] })
+    const task = post({ target: 'shift_rotation', rotationGroupId: null, shiftIds: ['frueh', 'spaet'] })
+    // Früh: A B C A B, Spät: B C A B C → Mo Früh A, Di Spät C, Mi Früh C, Do Spät B, Fr Früh B
+    assert.deepEqual(tasks(rules, task), { '2027-01-04': A, '2027-01-05': C, '2027-01-06': C, '2027-01-07': B, '2027-01-08': B })
+  })
+  test('an Feiertagen: entfällt oder findet statt', () => {
+    const easter = (onHoliday: Task['onHoliday']) => tasks(team({}), post({ onHoliday }), '2027-03-29', '2027-03-29')['2027-03-29']
+    assert.equal(easter('skip'), undefined)
+    assert.notEqual(easter('run'), undefined)
+  })
 })
