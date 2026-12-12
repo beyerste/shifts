@@ -1,0 +1,158 @@
+export type Locale = 'de' | 'en'
+
+export type User = {
+  id: string
+  organizationId: string | null
+  email: string
+  displayName: string
+  locale: Locale | null
+  systemAdmin: boolean
+  orgAdmin: boolean
+  providers: string[]
+}
+
+export type Organization = {
+  id: string
+  name: string
+  timezone: string
+  locale: Locale
+  holidayCountry: string
+  holidaySubdivision: string | null
+  colorPrimary: string | null
+  colorAccent: string | null
+  logos: string[]
+  blocked: boolean
+  createdAt: string
+  userCount?: number
+  teamCount?: number
+}
+
+export type TeamSummary = { id: string; name: string; color: string; member: boolean; admin: boolean; scheduled: boolean }
+
+export type Me = { user: User; organization: Organization | null; teams: TeamSummary[]; microsoft: boolean }
+
+export type HolidayMode = 'holiday_shifts' | 'off' | 'regular' | 'per_shift'
+export type SickPolicy = 'self_and_admins' | 'members' | 'admins'
+
+export type Team = {
+  id: string
+  organizationId: string
+  name: string
+  color: string
+  holidaySubdivision: string | null
+  holidayMode: HolidayMode
+  workdays: number
+  sickReportPolicy: SickPolicy
+  admin?: boolean
+  member?: boolean
+  memberCount?: number
+}
+
+export type Member = { userId: string; displayName: string; email?: string; admin: boolean; scheduled: boolean }
+
+export type Invitation = {
+  id: string
+  email: string
+  orgAdmin: boolean
+  teamId: string | null
+  teamName: string | null
+  teamAdmin: boolean
+  scheduled: boolean
+  expiresAt: string
+}
+
+export type Shift = {
+  id: string
+  name: string
+  color: string
+  kind: 'regular' | 'holiday'
+  startTime: string
+  endTime: string
+  weekdays: number
+  breaks: { minutes: number; start?: string }[]
+  validFrom: string
+  validTo: string | null
+  critical: boolean
+  onHoliday: 'skip' | 'run'
+  holidayScope: 'all' | 'selected'
+  holidayKeys: string[]
+  holidayWorks: boolean
+  assignment: 'fixed' | 'rotation' | 'shift' | 'none'
+  userId: string | null
+  rotationGroupId: string | null
+  sourceShiftId: string | null
+  rotationOffset: number
+}
+
+export type RotationGroup = {
+  id: string
+  name: string
+  unit: 'day' | 'week' | 'holiday'
+  length: number
+  startDate: string
+  segments: { validFrom: string; userIds: string[] }[]
+}
+
+export type LocalizedName = { de: string; en: string } | string
+
+export type Holiday = { date: string; key: string; name: LocalizedName; custom: boolean }
+
+export type CustomHoliday =
+  | { id: string; teamId: string | null; kind: 'extra'; date: string; yearly: boolean; name: string }
+  | { id: string; teamId: string | null; kind: 'suppress'; holidayKey: string }
+
+export type EntryStatus = 'assigned' | 'dropped' | 'unstaffed' | 'open'
+
+export type Entry = {
+  date: string
+  shiftId: string
+  kind: 'regular' | 'holiday'
+  start: string
+  end: string
+  durationMinutes: number
+  workMinutes: number
+  critical: boolean
+  userId: string | null
+  plannedUserId: string | null
+  status: EntryStatus
+  reason?: 'manual' | 'swap' | 'cover'
+  absence?: { userId: string; kind?: 'vacation' | 'sick' }
+}
+
+export type TeamPlan = {
+  from: string
+  to: string
+  holidays: Holiday[]
+  entries: Entry[]
+  shifts: { id: string; name: string; color: string; kind: 'regular' | 'holiday'; critical: boolean }[]
+  people: { id: string; displayName: string }[]
+}
+
+export type MyEntry = Entry & { teamId: string; teamName: string; teamColor: string; shiftName: string; shiftColor: string }
+export type MyPlan = { from: string; to: string; entries: MyEntry[]; holidays: Record<string, Holiday[]>; teams: { id: string; name: string; color: string }[] }
+
+export type Regions = { regions: { code: string; name: { de: string; en: string } }[]; holidays: { key: string; name: { de: string; en: string } }[] }
+
+export type OrgUser = {
+  id: string
+  email: string
+  displayName: string
+  orgAdmin: boolean
+  providers: string[]
+  createdAt: string
+  teams?: { id: string; name: string; admin: boolean; scheduled: boolean }[]
+}
+
+export type AuditEntry = { id: string; actor: string | null; action: string; entity: string; entityId: string | null; data: unknown; createdAt: string }
+
+export type InvitationInfo = {
+  email: string
+  organization: { id: string; name: string; locale: Locale; colorPrimary: string | null; colorAccent: string | null; logos: string[] }
+  team: { id: string; name: string } | null
+  orgAdmin: boolean
+  teamAdmin: boolean
+  existingAccount: boolean
+  microsoft: boolean
+}
+
+export type InviteResult = { status: 'added'; userId: string } | { status: 'invited'; invitation: Invitation }

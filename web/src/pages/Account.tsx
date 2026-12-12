@@ -1,0 +1,127 @@
+import { useState, type FormEvent } from 'react'
+import { del, patch, post } from '../api'
+import { ErrorMessage, Field, useAction } from '../components'
+import { useI18n } from '../i18n'
+import { useLocation } from '../router'
+import { useApp } from '../state'
+import type { Locale } from '../types'
+import { MicrosoftButton, PasswordFields, startMicrosoft } from './Login'
+
+export function AccountPage() {
+  const { t } = useI18n()
+  const { me, reload } = useApp()
+  const { search } = useLocation()
+  const user = me!.user
+  const [name, setName] = useState(user.displayName)
+  const [locale, setLocale] = useState<Locale | ''>(user.locale ?? '')
+  const [saved, setSaved] = useState(false)
+  const profile = useAction()
+  const hasPassword = user.providers.includes('email')
+  const [current, setCurrent] = useState('')
+  const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [pwSaved, setPwSaved] = useState(false)
+  const pw = useAction()
+  const ms = useAction()
+  const linked = user.providers.includes('microsoft')
+
+  const saveProfile = (e: FormEvent) => {
+    e.preventDefault()
+    setSaved(false)
+    void profile.run(async () => {
+      await patch('/v1/me', { displayName: name, locale: locale || null })
+      await reload()
+      setSaved(true)
+    })
+  }
+  const savePassword = (e: FormEvent) => {
+    e.preventDefault()
+    setPwSaved(false)
+    if (password !== repeat) {
+      pw.setError(new Error(t('password.mismatch')))
+      return
+    }
+    void pw.run(async () => {
+      await post('/v1/me/password', hasPassword ? { currentPassword: current, newPassword: password } : { newPassword: password })
+      setCurrent('')
+      setPassword('')
+      setRepeat('')
+      setPwSaved(true)
+      await reload()
+    })
+  }
+  const unlink = () =>
+    void ms.run(async () => {
+      await del('/v1/me/identities/microsoft')
+      await reload()
+    })
+
+  return (
+    <section className="stack narrow-content">
+      <h1>{t('account.title')}</h1>
+      <form className="card stack" onSubmit={saveProfile}>
+        <Field label={t('common.name')}>
+          <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={t('common.email')} hint={t('account.emailHint')}>
+          <input value={user.email} readOnly />
+        </Field>
+        <Field label={t('account.language')}>
+          <select value={locale} onChange={(e) => setLocale(e.target.value as Locale | '')}>
+            <option value="">{t('account.languageAuto')}</option>
+            <option value="de">Deutsch</option>
+            <option value="en">English</option>
+          </select>
+        </Field>
+        <ErrorMessage error={profile.error} />
+        {saved ? <p className="success">{t('common.saved')}</p> : null}
+        <div className="actions">
+          <button type="submit" disabled={profile.busy}>
+            {t('common.save')}
+          </button>
+        </div>
+      </form>
+
+      <form className="card stack" onSubmit={savePassword}>
+        <h2>{hasPassword ? t('account.changePassword') : t('account.setPassword')}</h2>
+        {hasPassword ? (
+          <Field label={t('account.currentPassword')}>
+            <input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+          </Field>
+        ) : null}
+        <PasswordFields password={password} repeat={repeat} setPassword={setPassword} setRepeat={setRepeat} />
+        <ErrorMessage error={pw.error} />
+        {pwSaved ? <p className="success">{t('account.passwordSaved')}</p> : null}
+        <div className="actions">
+          <button type="submit" disabled={pw.busy}>
+            {t('common.save')}
+          </button>
+        </div>
+      </form>
+
+      {me!.microsoft || linked ? (
+        <div className="card stack">
+          <h2>Microsoft</h2>
+          {search.get('microsoft') === 'verknuepft' ? <p className="success">{t('account.microsoftLinked')}</p> : null}
+          {linked ? (
+            <>
+              <p>{t('account.microsoftOn')}</p>
+              <div className="actions">
+                <button type="button" className="secondary" disabled={ms.busy || !hasPassword} onClick={unlink}>
+                  {t('account.microsoftUnlink')}
+                </button>
+              </div>
+              {!hasPassword ? <p className="muted small">{t('account.microsoftUnlinkHint')}</p> : null}
+            </>
+          ) : (
+            <>
+              <p className="muted">{t('account.microsoftOff')}</p>
+              <MicrosoftButton busy={ms.busy} label={t('account.microsoftLink')} onClick={() => void ms.run(() => startMicrosoft('link'))} />
+            </>
+          )}
+          <ErrorMessage error={ms.error} />
+        </div>
+      ) : null}
+    </section>
+  )
+}

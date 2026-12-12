@@ -1,0 +1,28 @@
+{
+  "name": "shifts-server",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Shifts-API nach shared/api/openapi.yaml",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "fastify": "5.12.9",
+    "jose": "6.3.1",
+    "nodemailer": "10.6.6",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "typescript": "~7.0.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
