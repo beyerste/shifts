@@ -161,7 +161,7 @@ paths:
   /v1/teams/{id}/members/{userId}:
     parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/userId' }]
     patch:
-      requestBody: { content: { application/json: { schema: { type: object, properties: { admin: { type: boolean }, scheduled: { type: boolean }, displayName: { type: string, description: nur bei Platzhaltern } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { admin: { type: boolean }, scheduled: { type: boolean }, displayName: { type: string, description: nur bei Platzhaltern }, color: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$', description: 'null = automatische Farbe' } } } } } }
       responses: { '204': { description: OK } }
     delete: { summary: 'Entfernen; Platzhalter werden ganz gelöscht (409, solange noch eingeplant)', responses: { '204': { description: Entfernt } } }
   /v1/teams/{id}/placeholders:
@@ -346,6 +346,7 @@ components:
         admin: { type: boolean }
         scheduled: { type: boolean }
         placeholder: { type: boolean, description: 'fiktives Mitglied ohne Anmeldung' }
+        color: { type: string, example: '#4e79a7', description: 'Farbe im Plan; ohne eigene Wahl automatisch aus einer Palette' }
     Invitation:
       type: object
       properties:
@@ -423,7 +424,7 @@ components:
         holidays: { type: array, items: { $ref: '#/components/schemas/Holiday' } }
         entries: { type: array, items: { $ref: '#/components/schemas/Entry' } }
         shifts: { type: array, description: nach Anfangszeit sortiert, items: { type: object, properties: { id: { type: string }, name: { type: string }, color: { type: string }, kind: { type: string }, critical: { type: boolean }, startTime: { type: string }, endTime: { type: string } } } }
-        people: { type: array, items: { type: object, properties: { id: { type: string }, displayName: { type: string } } } }
+        people: { type: array, items: { type: object, properties: { id: { type: string }, displayName: { type: string }, color: { type: string } } } }
     MyPlan:
       type: object
       properties:

@@ -6,6 +6,7 @@ import * as v from '../validate.ts'
 import { dayNumber } from './dates.ts'
 import { createPlanner } from './engine.ts'
 import { loadTeamRules } from './load.ts'
+import { memberColor } from '../teams/colors.ts'
 
 /** Höchstens etwas mehr als ein Jahr auf einmal */
 const MAX_DAYS = 400
@@ -24,7 +25,11 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
   const plan = createPlanner(rules).plan(from, to)
   const userIds = new Set<string>()
   for (const e of plan.entries) for (const id of [e.userId, e.plannedUserId]) if (id) userIds.add(id)
-  const { rows } = await db.query<{ id: string; display_name: string }>('SELECT id, display_name FROM users WHERE id = ANY ($1::uuid[])', [[...userIds]])
+  const { rows } = await db.query<{ id: string; display_name: string; color: string | null }>(
+    `SELECT u.id, u.display_name, m.color FROM users u LEFT JOIN team_members m ON m.user_id = u.id AND m.team_id = $2
+     WHERE u.id = ANY ($1::uuid[])`,
+    [[...userIds], team.id],
+  )
   // Art der Abwesenheit (Urlaub, Krankheit) sehen nur Admins; alle anderen sehen „fällt aus“
   const entries = admin ? plan.entries : plan.entries.map((e) => (e.absence ? { ...e, absence: { userId: e.absence.userId } } : e))
   return {
@@ -36,7 +41,7 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
     shifts: [...rules.shifts]
       .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name, 'de'))
       .map((s) => ({ id: s.id, name: s.name, color: s.color, kind: s.kind, critical: s.critical, startTime: s.startTime, endTime: s.endTime })),
-    people: rows.map((r) => ({ id: r.id, displayName: r.display_name })),
+    people: rows.map((r) => ({ id: r.id, displayName: r.display_name, color: memberColor(r.id, r.color) })),
   }
 }
 

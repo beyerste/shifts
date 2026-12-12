@@ -4,6 +4,7 @@ import { requireOrgAdmin, requireOrgMember, teamAccess, type TeamAccess, type Te
 import { SUBDIVISIONS } from '../holidays/calc.ts'
 import { problems } from '../problem.ts'
 import { findPlaceholder } from './placeholders.ts'
+import { memberColor } from './colors.ts'
 import * as v from '../validate.ts'
 
 export function toTeam(team: TeamRow, access?: Pick<TeamAccess, 'admin' | 'member'>) {
@@ -94,8 +95,8 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>('/v1/teams/:id/members', async (request) => {
     const actor = await app.actor(request)
     const access = await teamAccess(db, actor, v.idParam(request.params.id))
-    const { rows } = await db.query<{ user_id: string; display_name: string; email: string | null; is_admin: boolean; is_scheduled: boolean; is_placeholder: boolean }>(
-      `SELECT m.user_id, u.display_name, u.email, m.is_admin, m.is_scheduled, u.is_placeholder FROM team_members m JOIN users u ON u.id = m.user_id
+    const { rows } = await db.query<{ user_id: string; display_name: string; email: string | null; is_admin: boolean; is_scheduled: boolean; is_placeholder: boolean; color: string | null }>(
+      `SELECT m.user_id, u.display_name, u.email, m.is_admin, m.is_scheduled, u.is_placeholder, m.color FROM team_members m JOIN users u ON u.id = m.user_id
        WHERE m.team_id = $1 ORDER BY lower(u.display_name)`,
       [access.team.id],
     )
@@ -107,6 +108,7 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
       admin: r.is_admin,
       scheduled: r.is_scheduled,
       placeholder: r.is_placeholder,
+      color: memberColor(r.user_id, r.color),
     }))
   })
 
@@ -138,6 +140,8 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
     const admin = v.boolean(input, 'admin')
     const scheduled = v.boolean(input, 'scheduled')
     const displayName = v.name(input, 'displayName', 60, true)
+    // null = wieder automatisch
+    const color = input.color === null ? null : v.color(input, 'color')
     const placeholder = await findPlaceholder(db, access.team.id, userId)
     if (displayName !== undefined) {
       // Namen ändern Team-Admins nur bei Platzhaltern; echte Personen ändern ihren Namen selbst
@@ -146,8 +150,9 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
     }
     if (admin && placeholder) throw problems.invalidInput('Ein Platzhalter kann kein Admin sein.')
     const { rowCount } = await db.query(
-      'UPDATE team_members SET is_admin = coalesce($3, is_admin), is_scheduled = coalesce($4, is_scheduled) WHERE team_id = $1 AND user_id = $2',
-      [access.team.id, userId, admin ?? null, scheduled ?? null],
+      `UPDATE team_members SET is_admin = coalesce($3, is_admin), is_scheduled = coalesce($4, is_scheduled),
+         color = CASE WHEN $5 THEN $6 ELSE color END WHERE team_id = $1 AND user_id = $2`,
+      [access.team.id, userId, admin ?? null, scheduled ?? null, color !== undefined, color?.toLowerCase() ?? null],
     )
     if (!rowCount) throw problems.notFound()
     await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'update', entity: 'team_member', entityId: userId, data: { teamId: access.team.id, ...input } })
