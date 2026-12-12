@@ -14,6 +14,7 @@ import { TeamAdminPage } from './pages/TeamAdmin'
 import { CompanyPage } from './pages/Company'
 import { SystemPage } from './pages/System'
 import { AccountPage } from './pages/Account'
+import { NotificationsPage, useUnread } from './pages/Notifications'
 
 /** Seiten ohne Anmeldung */
 const PUBLIC: { pattern: string; render: (p: Record<string, string>) => ReactNode }[] = [
@@ -31,6 +32,7 @@ const PRIVATE: { pattern: string; render: (p: Record<string, string>) => ReactNo
   { pattern: '/firma', render: () => <CompanyPage /> },
   { pattern: '/system', render: () => <SystemPage /> },
   { pattern: '/konto', render: () => <AccountPage /> },
+  { pattern: '/benachrichtigungen', render: () => <NotificationsPage /> },
 ]
 
 function find(routes: typeof PUBLIC, path: string) {
@@ -92,6 +94,7 @@ function Shell({ children }: { children: ReactNode }) {
   const { me, logout } = useApp()
   const { t } = useI18n()
   const { path } = useLocation()
+  const [unread] = useUnread()
   if (!me) return null
   const org = me.organization
   const logo = org?.logos.includes('light') ? `/v1/organizations/${org.id}/logo/light` : null
@@ -118,6 +121,15 @@ function Shell({ children }: { children: ReactNode }) {
           {me.user.systemAdmin ? nav('/system', t('nav.system')) : null}
         </nav>
         <div className="user-nav">
+          <Link
+            href="/benachrichtigungen"
+            className={path === '/benachrichtigungen' ? 'bell active' : 'bell'}
+            aria-label={unread ? t('notifications.unread', { count: String(unread) }) : t('notifications.title')}
+            title={t('notifications.title')}
+          >
+            <span aria-hidden="true">🔔</span>
+            {unread ? <span className="bell-count">{unread > 99 ? '99+' : unread}</span> : null}
+          </Link>
           {nav('/konto', me.user.displayName)}
           <button type="button" className="link" onClick={() => void logout().then(() => navigate('/anmelden'))}>
             {t('nav.logout')}

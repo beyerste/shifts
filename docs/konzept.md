@@ -178,7 +178,10 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 
 ### Benachrichtigungen
 
-- Wählbar pro Person: Push (Apps), E-Mail oder aus.
+- Jede Nachricht erscheint in der Webseite unter der Glocke. Pro Anlass wählt jede Person, ob sie zusätzlich eine E-Mail bekommt (später auch Push in den Apps). Standard: E-Mail an, Erinnerung an kommende Schichten aus.
+- Die Erinnerung an kommende Schichten hat einen wählbaren Vorlauf (30 Minuten bis 24 Stunden) und kommt pro Einsatz nur einmal.
+- E-Mails laufen über eine Warteschlange in der Datenbank. Jeder API-Server holt sich Arbeit mit `FOR UPDATE SKIP LOCKED`, so geht auch der Betrieb mit mehreren Web-Servern ohne doppelte E-Mails. Fehlgeschlagene E-Mails werden bis zu fünfmal mit wachsendem Abstand erneut versucht.
+- Wer selbst etwas ändert, bekommt dazu keine Nachricht. Platzhalter bekommen nie Nachrichten.
 - Anlässe: kommende Schicht (Vorlauf einstellbar), Tauschanfrage und Antwort, Urlaub freigegeben/abgelehnt, Planänderung bei eigenen Einsätzen; für Admins: Krankmeldung, neuer Urlaubsantrag, unbesetzte wichtige Schicht.
 
 ### Weitere Vorschläge

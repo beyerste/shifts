@@ -74,6 +74,31 @@ paths:
       summary: Passwort ändern oder (bei Microsoft-Konten) erstmals festlegen; meldet andere Geräte ab
       requestBody: { content: { application/json: { schema: { type: object, required: [newPassword], properties: { currentPassword: { type: string }, newPassword: { type: string } } } } } }
       responses: { '204': { description: OK } }
+  /v1/me/notifications:
+    get:
+      summary: Eigene Benachrichtigungen, neueste zuerst, Text in der eigenen Sprache
+      parameters: [{ name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unread: { type: integer }
+                  items: { type: array, items: { type: object, properties: { id: { type: string }, event: { type: string }, title: { type: string }, text: { type: string }, link: { type: [string, 'null'] }, createdAt: { type: string, format: date-time }, read: { type: boolean } } } }
+  /v1/me/notifications/read:
+    post:
+      summary: Als gelesen markieren; ohne ids alle
+      requestBody: { content: { application/json: { schema: { type: object, properties: { ids: { type: array, items: { type: string, format: uuid } } } } } } }
+      responses: { '204': { description: OK } }
+  /v1/me/notification-settings:
+    get:
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationSettings' } } } } }
+    put:
+      requestBody: { content: { application/json: { schema: { type: object, properties: { channels: { type: object, additionalProperties: { enum: [email, off] } }, upcomingLeadMinutes: { type: [integer, 'null'], enum: [30, 60, 120, 240, 720, 1440, null] } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationSettings' } } } } }
   /v1/me/identities/microsoft:
     delete: { responses: { '204': { description: Verbindung gelöst }, '409': { $ref: '#/components/responses/Problem' } } }
   /v1/me/plan:
@@ -337,6 +362,13 @@ components:
         admin: { type: boolean }
         member: { type: boolean }
         memberCount: { type: integer }
+    NotificationSettings:
+      type: object
+      properties:
+        channels: { type: object, description: 'Anlass → email | off; Standard email', additionalProperties: { enum: [email, off] } }
+        upcomingLeadMinutes: { type: [integer, 'null'], description: 'Erinnerung an kommende Schichten, null = aus' }
+        events: { type: array, items: { enum: [upcoming_shift, plan_changed, swap_request, swap_answer, vacation_decided, sick_report, vacation_requested, unstaffed_critical] }, description: 'Anlässe, die diese Person betreffen (Admin-Anlässe nur für Admins)' }
+        leadOptions: { type: array, items: { type: integer } }
     Member:
       type: object
       properties:

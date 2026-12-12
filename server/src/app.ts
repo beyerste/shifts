@@ -16,6 +16,7 @@ import { placeholderRoutes } from './teams/placeholders.ts'
 import { shiftRoutes } from './plan/shiftRoutes.ts'
 import { planRoutes } from './plan/routes.ts'
 import { holidayRoutes } from './holidays/routes.ts'
+import { notificationRoutes } from './notify/routes.ts'
 
 export type AppDeps = {
   config: Config
@@ -77,6 +78,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return { status: 'ok' }
   })
   app.register(authRoutes)
+  app.register(notificationRoutes)
   app.register(microsoftRoutes)
   app.register(meRoutes)
   app.register(organizationRoutes)
