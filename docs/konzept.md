@@ -56,6 +56,13 @@ Eine Person gehört zu genau **einer Firma**, kann dort aber in **mehreren Teams
 
 ## Funktionen
 
+### Sprachen
+
+- Deutsch und Englisch von Anfang an, auf Webseite, Apps, E-Mails und Push-Nachrichten.
+- Die Firma legt eine Standardsprache fest, jede Person kann ihre eigene wählen. Ohne Wahl gilt die Sprache des Geräts bzw. Browsers.
+- Alle Texte liegen gemeinsam in `shared/localization/` (wie bei Pfadra), damit sie auf allen Plattformen gleich sind.
+- Feiertagsnamen, Datums- und Zeitformate folgen der gewählten Sprache.
+
 ### Anmeldung und Einladung
 
 - Anmeldung mit **E-Mail und Passwort** oder mit einem **Microsoft-Konto** (Entra ID, Arbeits- und private Konten). Ein Konto kann beide Wege verknüpfen.
@@ -336,4 +343,3 @@ Weil die Software anderen Firmen angeboten wird, gilt die DSGVO von Anfang an:
 
 1. **Aufgaben abhaken:** Sollen Aufgaben als erledigt markiert werden können, oder reicht die Anzeige?
 2. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
-3. **Sprachen:** Nur Deutsch, oder von Anfang an Deutsch und Englisch?
