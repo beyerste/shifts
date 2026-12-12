@@ -120,7 +120,7 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Geordnete Liste von Personen und ein Rhythmus: täglich, wöchentlich, alle *n* Tage oder Wochen.
 - Startdatum, ab dem die Reihenfolge gilt.
 - Eine Rotationsgruppe kann mehrere Schichten bedienen. Beispiel: Früh- und Spätdienst nutzen dieselbe Gruppe mit Versatz, damit dieselbe Person nicht beide hat.
-- Tägliche Rotation zählt nur Tage, an denen die Schicht stattfindet (bei einer Mo–So-Schicht jeden Tag, bei einer Mo–Fr-Schicht keine Wochenenden); wöchentliche Rotation zählt Kalenderwochen. Feiertage, Urlaub und Krankheit halten die Rotation nicht an.
+- Tägliche Rotation zählt nur Tage, an denen die Schicht stattfindet (bei einer Mo–So-Schicht jeden Tag, bei einer Mo–Fr-Schicht keine Wochenenden); wöchentliche Rotation zählt Wochen und wechselt an einem frei wählbaren Wechseltag (Standard Montag). Feiertage, Urlaub und Krankheit halten die Rotation nicht an.
 - Änderungen an der Gruppe (Person kommt hinzu oder geht) gelten ab einem Stichtag; die Vergangenheit bleibt unverändert. Ab dem Stichtag geht es mit der Person weiter, die nach der zuletzt eingeteilten kommt.
 
 ### Tausch

@@ -330,7 +330,11 @@ export function RotationsTab({ team, members }: { team: Team; members: Member[] 
               </button>
             </div>
             <span className="muted small">
-              {t(`rotation.every.${g.unit}`, { n: g.length })} · {t('rotation.since', { date: formatDate(g.startDate, locale) })}
+              {g.unit === 'week'
+                ? t('rotation.every.week', { n: g.length, day: weekdayNames(locale, 'long')[g.changeWeekday] ?? '' })
+                : t(`rotation.every.${g.unit}`, { n: g.length })}
+              {' · '}
+              {t('rotation.since', { date: formatDate(g.startDate, locale) })}
             </span>
             <ol className="segments">
               {g.segments.map((s) => (
@@ -365,12 +369,13 @@ export function RotationsTab({ team, members }: { team: Team; members: Member[] 
 }
 
 function RotationDialog(props: { team: Team; members: Member[]; group?: RotationGroup; onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const g = props.group
   const scheduled = props.members.filter((m) => m.scheduled)
   const [name, setName] = useState(g?.name ?? '')
   const [unit, setUnit] = useState<RotationGroup['unit']>(g?.unit ?? 'week')
   const [length, setLength] = useState(g?.length ?? 1)
+  const [changeWeekday, setChangeWeekday] = useState(g?.changeWeekday ?? 0)
   const [date, setDate] = useState(todayIso())
   const [order, setOrder] = useState<string[]>(g ? g.segments[g.segments.length - 1]!.userIds.filter((id) => props.members.some((m) => m.userId === id)) : scheduled.map((m) => m.userId))
   const action = useAction()
@@ -388,7 +393,7 @@ function RotationDialog(props: { team: Team; members: Member[]; group?: Rotation
         if (name !== g.name) await patch(`/v1/rotation-groups/${g.id}`, { name })
         await put(`/v1/rotation-groups/${g.id}/members`, { validFrom: date < g.startDate ? g.startDate : date, userIds: order })
       } else {
-        await post(`/v1/teams/${props.team.id}/rotation-groups`, { name, unit, length, startDate: date, userIds: order })
+        await post(`/v1/teams/${props.team.id}/rotation-groups`, { name, unit, length, ...(unit === 'week' ? { changeWeekday } : {}), startDate: date, userIds: order })
       }
       props.onSaved()
     })
@@ -414,8 +419,20 @@ function RotationDialog(props: { team: Team; members: Member[]; group?: Rotation
             <Field label={t('rotation.length')}>
               <input type="number" min={1} max={52} value={length} onChange={(e) => setLength(Number(e.target.value))} />
             </Field>
+            {unit === 'week' ? (
+              <Field label={t('rotation.changeWeekday')} hint={t('rotation.changeWeekdayHint')}>
+                <select value={changeWeekday} onChange={(e) => setChangeWeekday(Number(e.target.value))}>
+                  {weekdayNames(locale, 'long').map((day, i) => (
+                    <option key={i} value={i}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
           </div>
         ) : null}
+        {unit === 'week' ? <p className="muted small">{t('rotation.weekExplain', { day: weekdayNames(locale, 'long')[changeWeekday] ?? '', n: length })}</p> : unit === 'day' ? <p className="muted small">{t('rotation.dayExplain', { n: length })}</p> : <p className="muted small">{t('rotation.holidayExplain', { n: length })}</p>}
         <Field label={g ? t('rotation.validFrom') : t('rotation.startDate')} hint={g ? t('rotation.validFromHint') : t('rotation.startHint')}>
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>

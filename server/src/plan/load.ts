@@ -62,11 +62,11 @@ export function toShift(row: ShiftRow): Shift {
   }
 }
 
-export type GroupRow = { id: string; team_id: string; name: string; period_unit: RotationGroup['unit']; period_length: number; start_date: string }
+export type GroupRow = { id: string; team_id: string; name: string; period_unit: RotationGroup['unit']; period_length: number; change_weekday: number; start_date: string }
 
 export async function loadGroups(db: Db, teamId: string): Promise<(RotationGroup & { name: string; startDate: IsoDate })[]> {
   const groups = (
-    await db.query<GroupRow>('SELECT id, team_id, name, period_unit, period_length, start_date::text FROM rotation_groups WHERE team_id = $1 ORDER BY lower(name)', [teamId])
+    await db.query<GroupRow>('SELECT id, team_id, name, period_unit, period_length, change_weekday, start_date::text FROM rotation_groups WHERE team_id = $1 ORDER BY lower(name)', [teamId])
   ).rows
   const segments = (
     await db.query<{ group_id: string; valid_from: string; user_ids: string[] }>(
@@ -80,6 +80,7 @@ export async function loadGroups(db: Db, teamId: string): Promise<(RotationGroup
     name: g.name,
     unit: g.period_unit,
     length: g.period_length,
+    changeWeekday: g.change_weekday,
     startDate: g.start_date,
     segments: segments.filter((s) => s.group_id === g.id).map((s) => ({ validFrom: s.valid_from, userIds: s.user_ids })),
   }))

@@ -22,7 +22,7 @@ Alle Beispiele nutzen ein Team in Nordrhein-Westfalen (Feiertagsregion `DE-NW`),
 
 **Tägliche Rotation** zählt **Einsatztage**: Tage, an denen die Schicht laut ihren Wochentagen stattfinden würde. Eine Schicht kann an jedem Wochentag stattfinden, auch am Wochenende. Nur bei einer Schicht, die z. B. nur Mo–Fr stattfindet, zählen Samstag und Sonntag nicht mit.
 
-**Wöchentliche Rotation** zählt **Kalenderwochen** (Montag bis Sonntag) ab der Woche des Startdatums.
+**Wöchentliche Rotation** zählt **Wochen** ab der Woche des Startdatums. Wann gewechselt wird, legt der **Wechseltag** der Rotation fest (Standard Montag, dann läuft eine Woche von Montag bis Sonntag). Bei Wechseltag Mittwoch läuft eine Woche von Mittwoch bis Dienstag. Beginnt die Rotation nicht am Wechseltag, ist die erste Woche kürzer. Der Wechseltag wird beim Anlegen festgelegt und lässt sich danach nicht ändern, damit sich der bisherige Plan nicht verschiebt; für einen anderen Wechseltag legt man eine neue Rotation an.
 
 Bei *n* Tagen bzw. Wochen pro Person wechselt die Person nach *n* Einsatztagen bzw. Wochen.
 
@@ -69,6 +69,22 @@ Bereitschaft, Rotation A, B, **wöchentlich**, Start Mi 6.1.2027 (die Woche begi
 | 6.1.–10.1. | A |
 | 11.1.–17.1. | B |
 | 18.1.–24.1. | A |
+
+Dieselbe Bereitschaft mit **Wechseltag Mittwoch**, Start Mi 6.1.2027:
+
+| Zeitraum | Person |
+| --- | --- |
+| 6.1.–12.1. | A |
+| 13.1.–19.1. | B |
+| 20.1.–26.1. | A |
+
+Wechseltag Mittwoch, aber Start schon am Mo 4.1.2027 (kurze erste Woche):
+
+| Zeitraum | Person |
+| --- | --- |
+| 4.1.–5.1. | A |
+| 6.1.–12.1. | B |
+| 13.1.–19.1. | A |
 
 Dieselbe Bereitschaft **alle 2 Wochen**, Start Mo 4.1.2027:
 

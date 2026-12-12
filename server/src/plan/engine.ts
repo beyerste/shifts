@@ -10,7 +10,6 @@ import {
   dayNumber,
   eachDay,
   hasWeekday,
-  mondayOf,
   minutesOf,
   weekday,
   zonedTime,
@@ -50,6 +49,8 @@ export type RotationGroup = {
   id: string
   unit: 'day' | 'week' | 'holiday'
   length: number
+  /** Nur wöchentlich: Wochentag des Wechsels (0 = Montag … 6 = Sonntag), Standard Montag */
+  changeWeekday?: number
   /** Abschnitte nach Stichtag aufsteigend; der erste beginnt am Startdatum der Gruppe */
   segments: { validFrom: IsoDate; userIds: string[] }[]
 }
@@ -136,13 +137,16 @@ export function createPlanner(rules: TeamRules) {
     return undefined
   }
 
+  /** Beginn der Rotationswoche: der letzte Wechseltag am oder vor `date` */
+  const weekStart = (date: IsoDate, changeWeekday: number) => addDays(date, -((weekday(date) - changeWeekday + 7) % 7))
+
   /** Feiertagsschichten zählen eine tägliche Rotation über alle Wochentage */
   const rotationMask = (shift: Shift) => (shift.kind === 'holiday' ? 127 : shift.weekdays)
 
   /** Gezählte Perioden seit Beginn eines Abschnitts */
   const periods = (group: RotationGroup, shift: Shift, from: IsoDate, date: IsoDate) => {
     let k: number
-    if (group.unit === 'week') k = (dayNumber(mondayOf(date)) - dayNumber(mondayOf(from))) / 7
+    if (group.unit === 'week') k = (dayNumber(weekStart(date, group.changeWeekday ?? 0)) - dayNumber(weekStart(from, group.changeWeekday ?? 0))) / 7
     else if (group.unit === 'holiday') k = countHolidays(shift, from, date)
     else k = countWeekdays(rotationMask(shift), from, date)
     return Math.floor(k / group.length)

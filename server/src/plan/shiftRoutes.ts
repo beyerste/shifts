@@ -240,16 +240,18 @@ export async function shiftRoutes(app: FastifyInstance): Promise<void> {
     const unit = v.oneOf(input, 'unit', ['day', 'week', 'holiday'] as const)
     if (!unit) throw problems.invalidInput('Feld "unit" fehlt.')
     const length = v.integer(input, 'length', 1, 52) ?? 1
+    // Wechseltag nur bei wöchentlicher Rotation; später nicht änderbar, sonst verschöbe sich der bisherige Plan
+    const changeWeekday = unit === 'week' ? (v.integer(input, 'changeWeekday', 0, 6) ?? 0) : 0
     const startDate = v.date(input, 'startDate')!
     const ids = userIds(input)
     await requireMembers(db, team.id, ids)
     const { rows } = await db.query<{ id: string }>(
-      'INSERT INTO rotation_groups (team_id, name, period_unit, period_length, start_date) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-      [team.id, name, unit, length, startDate],
+      'INSERT INTO rotation_groups (team_id, name, period_unit, period_length, change_weekday, start_date) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [team.id, name, unit, length, changeWeekday, startDate],
     )
     const id = rows[0]!.id
     await db.query('INSERT INTO rotation_segments (group_id, valid_from, user_ids) VALUES ($1, $2, $3)', [id, startDate, ids])
-    await audit(db, { organizationId: team.organization_id, actorId: actor.userId, action: 'create', entity: 'rotation_group', entityId: id, data: { name, unit, length, startDate, userIds: ids } })
+    await audit(db, { organizationId: team.organization_id, actorId: actor.userId, action: 'create', entity: 'rotation_group', entityId: id, data: { name, unit, length, changeWeekday, startDate, userIds: ids } })
     return reply.code(201).send((await loadGroups(db, team.id)).find((g) => g.id === id))
   })
 

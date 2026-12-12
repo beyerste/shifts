@@ -184,7 +184,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/id' }]
     get: { responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RotationGroup' } } } } } } }
     post:
-      requestBody: { content: { application/json: { schema: { type: object, required: [name, unit, startDate, userIds], properties: { name: { type: string }, unit: { enum: [day, week, holiday] }, length: { type: integer, minimum: 1, maximum: 52 }, startDate: { type: string, format: date }, userIds: { type: array, items: { type: string, format: uuid } } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [name, unit, startDate, userIds], properties: { name: { type: string }, unit: { enum: [day, week, holiday] }, length: { type: integer, minimum: 1, maximum: 52 }, changeWeekday: { type: integer, minimum: 0, maximum: 6, description: 'nur wöchentlich: Wechseltag, 0 = Montag; später nicht änderbar' }, startDate: { type: string, format: date }, userIds: { type: array, items: { type: string, format: uuid } } } } } } }
       responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/RotationGroup' } } } } }
   /v1/rotation-groups/{id}:
     parameters: [{ $ref: '#/components/parameters/id' }]
@@ -376,6 +376,7 @@ components:
         name: { type: string }
         unit: { enum: [day, week, holiday] }
         length: { type: integer }
+        changeWeekday: { type: integer, description: '0 = Montag … 6 = Sonntag' }
         startDate: { type: string, format: date }
         segments: { type: array, items: { type: object, properties: { validFrom: { type: string, format: date }, userIds: { type: array, items: { type: string } } } } }
     Holiday:
