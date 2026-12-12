@@ -280,7 +280,7 @@
   "plan.noCandidates": "Nobody is free on this day.",
   "plan.nobody": "Nobody (cancelled)",
   "plan.openCritical": "{count} important shift(s) in this period are not covered.",
-  "plan.peopleFree": "Without a shift",
+  "plan.peopleFree": "Absent",
   "plan.person": "Person",
   "plan.planned": "by rule: {name}",
   "plan.reason.cover": "substitute",
