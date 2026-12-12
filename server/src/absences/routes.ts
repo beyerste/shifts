@@ -129,14 +129,13 @@ async function requireFree(db: Db, userId: string, from: string, to: string, exc
 }
 
 /** Wichtige Schichten ohne Besetzung, für die Nachricht an die Admins */
-async function notifySick(db: Db, actor: Actor, row: AbsenceRow, from: string, to: string) {
+async function notifySick(db: Db, _actor: Actor, row: AbsenceRow, from: string, to: string) {
   for (const team of await teamsOf(db, row.user_id)) {
     const effect = await impact(db, team, row.user_id, from, to)
     await notify(db, {
       userIds: await teamAdmins(db, team.id),
       event: 'sick_report',
       data: { team: team.name, teamId: team.id, person: row.display_name, from, to, count: effect.criticalShifts.length, link: `/teams/${team.id}` },
-      exceptUserId: actor.userId,
     })
   }
 }
@@ -183,7 +182,6 @@ export async function absenceRoutes(app: FastifyInstance): Promise<void> {
         userIds: await teamAdmins(db, team.id),
         event: 'vacation_requested',
         data: { team: team.name, teamId: team.id, person: row.display_name, from, to, count: effect.criticalShifts.length, link: `/teams/${team.id}/verwaltung?tab=absences` },
-        exceptUserId: actor.userId,
       })
     }
     return reply.code(201).send(toAbsence(row, (await approvalsOf(db, [id])).get(id)))
