@@ -130,14 +130,47 @@ export async function scheduleUpcoming(db: Db, now: Date = new Date()): Promise<
   return created
 }
 
+/** Admins erfahren von wichtigen Schichten der nächsten 7 Tage, die niemand hat (pro Einsatz einmal) */
+export async function scheduleUnstaffed(db: Db, now: Date = new Date()): Promise<number> {
+  const { rows } = await db.query<TeamRow & { tz: string }>(
+    `SELECT t.*, o.timezone AS tz FROM teams t JOIN organizations o ON o.id = t.organization_id
+     WHERE o.blocked_at IS NULL AND EXISTS (SELECT 1 FROM shifts s WHERE s.team_id = t.id AND s.is_critical)
+       AND EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = t.id AND m.is_admin)`,
+  )
+  let created = 0
+  for (const team of rows) {
+    const from = today(team.tz, now)
+    const to = addDays(from, 6)
+    const rules = await loadTeamRules(db, team, from, to)
+    const shifts = new Map(rules.shifts.map((s) => [s.id, s]))
+    const admins = await teamAdmins(db, team.id)
+    for (const e of createPlanner(rules).plan(from, to).entries) {
+      if (!e.critical || e.status === 'assigned' || Date.parse(e.end) <= now.getTime()) continue
+      created += await notify(db, {
+        userIds: admins,
+        event: 'unstaffed_critical',
+        data: { team: team.name, teamId: team.id, shift: shifts.get(e.shiftId)?.name, date: e.date, link: `/teams/${team.id}` },
+        dedupeKey: `unstaffed:${e.shiftId}:${e.date}`,
+      })
+    }
+  }
+  return created
+}
+
 /** Läuft im API-Server: alle 30 Sekunden Erinnerungen anlegen und E-Mails verschicken */
 export function startNotificationWorker(db: Db, mailer: Mailer, publicUrl: string, log: (msg: string) => void, intervalMs = 30_000): () => void {
   let running = false
+  let lastUnstaffed = 0
   const tick = async () => {
     if (running) return
     running = true
     try {
       await scheduleUpcoming(db)
+      // Unbesetzte wichtige Schichten nur alle 10 Minuten prüfen
+      if (Date.now() - lastUnstaffed > 600_000) {
+        lastUnstaffed = Date.now()
+        await scheduleUnstaffed(db)
+      }
       while ((await processEmailQueue(db, mailer, publicUrl)) > 0);
     } catch (error) {
       log(`Benachrichtigungen: ${(error as Error).message}`)

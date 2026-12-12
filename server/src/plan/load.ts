@@ -1,7 +1,7 @@
 import type { Db } from '../db.ts'
 import type { TeamRow } from '../access.ts'
 import type { CustomHoliday } from '../holidays/calc.ts'
-import type { DayTime, Override, RotationGroup, Shift, TeamRules } from './engine.ts'
+import type { Absence, DayTime, Override, RotationGroup, Shift, TeamRules } from './engine.ts'
 import type { IsoDate } from './dates.ts'
 
 export type ShiftRow = {
@@ -116,6 +116,15 @@ export async function loadTeamRules(db: Db, team: TeamRow, from: IsoDate, to: Is
       [team.id, from, to],
     )
   ).rows.map((o) => ({ shiftId: o.shift_id, date: o.date, reason: o.reason, userId: o.user_id }))
+  // Freigegebener Urlaub und Krankheit der Teammitglieder wirken im Plan
+  const absences = (
+    await db.query<{ user_id: string; start_date: string; end_date: string; kind: Absence['kind'] }>(
+      `SELECT a.user_id, a.start_date::text, a.end_date::text, a.kind FROM absences a
+       JOIN team_members m ON m.user_id = a.user_id AND m.team_id = $1
+       WHERE a.status = 'approved' AND a.start_date <= $3 AND a.end_date >= $2`,
+      [team.id, from, to],
+    )
+  ).rows.map((a) => ({ userId: a.user_id, from: a.start_date, to: a.end_date, kind: a.kind }))
   return {
     timezone: region.timezone,
     holidayMode: team.holiday_mode,
@@ -124,6 +133,6 @@ export async function loadTeamRules(db: Db, team: TeamRow, from: IsoDate, to: Is
     shifts,
     groups: await loadGroups(db, team.id),
     overrides,
-    absences: [],
+    absences,
   }
 }
