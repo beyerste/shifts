@@ -3,6 +3,7 @@ import { audit } from '../audit.ts'
 import { requireOrgAdmin, requireOrgMember, teamAccess, type TeamAccess, type TeamRow } from '../access.ts'
 import { SUBDIVISIONS } from '../holidays/calc.ts'
 import { problems } from '../problem.ts'
+import { findPlaceholder } from './placeholders.ts'
 import * as v from '../validate.ts'
 
 export function toTeam(team: TeamRow, access?: Pick<TeamAccess, 'admin' | 'member'>) {
@@ -93,8 +94,8 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>('/v1/teams/:id/members', async (request) => {
     const actor = await app.actor(request)
     const access = await teamAccess(db, actor, v.idParam(request.params.id))
-    const { rows } = await db.query<{ user_id: string; display_name: string; email: string; is_admin: boolean; is_scheduled: boolean }>(
-      `SELECT m.user_id, u.display_name, u.email, m.is_admin, m.is_scheduled FROM team_members m JOIN users u ON u.id = m.user_id
+    const { rows } = await db.query<{ user_id: string; display_name: string; email: string | null; is_admin: boolean; is_scheduled: boolean; is_placeholder: boolean }>(
+      `SELECT m.user_id, u.display_name, u.email, m.is_admin, m.is_scheduled, u.is_placeholder FROM team_members m JOIN users u ON u.id = m.user_id
        WHERE m.team_id = $1 ORDER BY lower(u.display_name)`,
       [access.team.id],
     )
@@ -102,9 +103,10 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
     return rows.map((r) => ({
       userId: r.user_id,
       displayName: r.display_name,
-      ...(access.admin ? { email: r.email } : {}),
+      ...(access.admin && r.email ? { email: r.email } : {}),
       admin: r.is_admin,
       scheduled: r.is_scheduled,
+      placeholder: r.is_placeholder,
     }))
   })
 
@@ -115,8 +117,10 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
     const userId = v.uuid(input, 'userId')!
     const admin = v.boolean(input, 'admin') ?? false
     const scheduled = v.boolean(input, 'scheduled') ?? true
-    const inOrg = (await db.query('SELECT 1 FROM users WHERE id = $1 AND organization_id = $2', [userId, access.team.organization_id])).rowCount
-    if (!inOrg) throw problems.invalidInput('Diese Person gehört nicht zur Firma.')
+    const person = (await db.query<{ is_placeholder: boolean }>('SELECT is_placeholder FROM users WHERE id = $1 AND organization_id = $2', [userId, access.team.organization_id])).rows[0]
+    if (!person) throw problems.invalidInput('Diese Person gehört nicht zur Firma.')
+    // Platzhalter gehören zu genau einem Team
+    if (person.is_placeholder) throw problems.invalidInput('Platzhalter lassen sich nicht in ein anderes Team übernehmen.')
     await db.query(
       `INSERT INTO team_members (team_id, user_id, is_admin, is_scheduled) VALUES ($1, $2, $3, $4)
        ON CONFLICT (team_id, user_id) DO UPDATE SET is_admin = EXCLUDED.is_admin, is_scheduled = EXCLUDED.is_scheduled`,
@@ -133,6 +137,14 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
     const input = v.body(request.body)
     const admin = v.boolean(input, 'admin')
     const scheduled = v.boolean(input, 'scheduled')
+    const displayName = v.name(input, 'displayName', 60, true)
+    const placeholder = await findPlaceholder(db, access.team.id, userId)
+    if (displayName !== undefined) {
+      // Namen ändern Team-Admins nur bei Platzhaltern; echte Personen ändern ihren Namen selbst
+      if (!placeholder) throw problems.forbidden()
+      await db.query('UPDATE users SET display_name = $2, updated_at = now() WHERE id = $1', [userId, displayName])
+    }
+    if (admin && placeholder) throw problems.invalidInput('Ein Platzhalter kann kein Admin sein.')
     const { rowCount } = await db.query(
       'UPDATE team_members SET is_admin = coalesce($3, is_admin), is_scheduled = coalesce($4, is_scheduled) WHERE team_id = $1 AND user_id = $2',
       [access.team.id, userId, admin ?? null, scheduled ?? null],
@@ -146,8 +158,22 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
     const actor = await app.actor(request)
     const access = await teamAccess(db, actor, v.idParam(request.params.id), 'admin')
     const userId = v.idParam(request.params.userId)
-    const { rowCount } = await db.query('DELETE FROM team_members WHERE team_id = $1 AND user_id = $2', [access.team.id, userId])
-    if (!rowCount) throw problems.notFound()
+    const placeholder = await findPlaceholder(db, access.team.id, userId)
+    if (placeholder) {
+      // Platzhalter verschwinden ganz; vorher dürfen sie nirgends mehr eingeplant sein
+      const used = (
+        await db.query<{ name: string }>(
+          `SELECT name FROM shifts WHERE team_id = $1 AND user_id = $2 AND (valid_to IS NULL OR valid_to >= current_date)
+           UNION SELECT g.name FROM rotation_groups g JOIN rotation_segments s ON s.group_id = g.id WHERE g.team_id = $1 AND $2 = ANY (s.user_ids)`,
+          [access.team.id, userId],
+        )
+      ).rows.map((r) => r.name)
+      if (used.length) throw problems.conflict(`Der Platzhalter ist noch eingeplant: ${used.join(', ')}. Bitte zuerst durch eine echte Person ersetzen oder dort entfernen.`)
+      await db.query('DELETE FROM users WHERE id = $1', [userId])
+    } else {
+      const { rowCount } = await db.query('DELETE FROM team_members WHERE team_id = $1 AND user_id = $2', [access.team.id, userId])
+      if (!rowCount) throw problems.notFound()
+    }
     await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'remove', entity: 'team_member', entityId: userId, data: { teamId: access.team.id } })
     return reply.code(204).send()
   })

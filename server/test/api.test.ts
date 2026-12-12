@@ -241,6 +241,56 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.equal((await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-01&to=2028-12-31`, undefined, admin)).statusCode, 400)
   })
 
+  test('Platzhalter: einplanen, umbenennen, durch echte Person ersetzen', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Pforte' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const ph = ok(await request('POST', `/v1/teams/${team.id}/placeholders`, { displayName: 'Neue Stelle' }, admin), 201)
+    const ph2 = ok(await request('POST', `/v1/teams/${team.id}/placeholders`, { displayName: 'Aushilfe' }, admin), 201)
+    // Mitglieder dürfen keine Platzhalter anlegen
+    assert.equal((await request('POST', `/v1/teams/${team.id}/placeholders`, { displayName: 'X' }, anna.token)).statusCode, 403)
+
+    const group = ok(await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'Pforte', unit: 'day', startDate: '2027-01-04', userIds: [anna.id, ph.userId] }, admin), 201)
+    const shift = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Pforte', startTime: '08:00', endTime: '16:00', weekdays: 127, validFrom: '2027-01-04', assignment: 'rotation', rotationGroupId: group.id,
+    }, admin), 201)
+    ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Nacht', startTime: '22:00', endTime: '06:00', weekdays: 127, validFrom: '2027-01-04', assignment: 'fixed', userId: ph2.userId,
+    }, admin), 201)
+    ok(await request('PATCH', `/v1/teams/${team.id}/members/${ph.userId}`, { displayName: 'Stelle Pforte' }, admin), 204)
+    // Echte Personen benennt das Team nicht um
+    assert.equal((await request('PATCH', `/v1/teams/${team.id}/members/${anna.id}`, { displayName: 'Hanna' }, admin)).statusCode, 403)
+    const members = ok(await request('GET', `/v1/teams/${team.id}/members`, undefined, admin))
+    assert.deepEqual(members.map((m: any) => [m.displayName, m.placeholder]), [['Anna', false], ['Aushilfe', true], ['Stelle Pforte', true]])
+    const plan = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-05`, undefined, admin))
+    const pforte = plan.entries.filter((e: any) => e.shiftId === shift.id)
+    assert.deepEqual(pforte.map((e: any) => e.userId), [anna.id, ph.userId])
+    // Platzhalter können sich nicht anmelden und nicht Firmen-Admin werden
+    assert.equal((await request('PATCH', `/v1/organizations/${org.id}/users/${ph.userId}`, { orgAdmin: true }, admin)).statusCode, 400)
+    // Noch eingeplant: nicht einfach löschen
+    assert.equal((await request('DELETE', `/v1/teams/${team.id}/members/${ph.userId}`, undefined, admin)).statusCode, 409)
+
+    // Ersetzen durch eine Einladung: Ben übernimmt beim Annehmen die Rotation
+    const ben = await joinTeam(org.id, team.id, admin, 'ben@muster.de', 'Ben', { replacesUserId: ph.userId })
+    const after = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-05`, undefined, admin))
+    assert.deepEqual(after.entries.filter((e: any) => e.shiftId === shift.id).map((e: any) => e.userId), [anna.id, ben.id])
+    const groups = ok(await request('GET', `/v1/teams/${team.id}/rotation-groups`, undefined, admin))
+    assert.deepEqual(groups[0].segments[0].userIds, [anna.id, ben.id])
+
+    // Ersetzen durch ein vorhandenes Mitglied: Anna übernimmt die Nacht
+    ok(await request('POST', `/v1/teams/${team.id}/placeholders/${ph2.userId}/replace`, { userId: anna.id }, admin), 204)
+    const shifts = ok(await request('GET', `/v1/teams/${team.id}/shifts`, undefined, admin))
+    assert.equal(shifts.find((x: any) => x.name === 'Nacht').userId, anna.id)
+    const left = ok(await request('GET', `/v1/teams/${team.id}/members`, undefined, admin))
+    assert.deepEqual(left.map((m: any) => m.displayName), ['Anna', 'Ben'])
+
+    // Unbenutzter Platzhalter lässt sich löschen
+    const ph3 = ok(await request('POST', `/v1/teams/${team.id}/placeholders`, { displayName: 'Test' }, admin), 201)
+    assert.equal((await request('DELETE', `/v1/teams/${team.id}/members/${ph3.userId}`, undefined, admin)).statusCode, 204)
+    const users = ok(await request('GET', `/v1/organizations/${org.id}/users`, undefined, admin))
+    assert.equal(users.some((u: any) => u.placeholder), false)
+  })
+
   test('Schicht ab Stichtag ändern: Vergangenheit bleibt', async () => {
     const { org, admin } = await company()
     const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Pforte' }, admin), 201)

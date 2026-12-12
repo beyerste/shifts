@@ -48,7 +48,7 @@ export type Team = {
   memberCount?: number
 }
 
-export type Member = { userId: string; displayName: string; email?: string; admin: boolean; scheduled: boolean }
+export type Member = { userId: string; displayName: string; email?: string; admin: boolean; scheduled: boolean; placeholder: boolean }
 
 export type Invitation = {
   id: string
@@ -58,6 +58,7 @@ export type Invitation = {
   teamName: string | null
   teamAdmin: boolean
   scheduled: boolean
+  replacesUserId: string | null
   expiresAt: string
 }
 
@@ -137,9 +138,10 @@ export type Regions = { regions: { code: string; name: { de: string; en: string 
 
 export type OrgUser = {
   id: string
-  email: string
+  email: string | null
   displayName: string
   orgAdmin: boolean
+  placeholder: boolean
   providers: string[]
   createdAt: string
   teams?: { id: string; name: string; admin: boolean; scheduled: boolean }[]

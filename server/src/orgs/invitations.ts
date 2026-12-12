@@ -1,3 +1,4 @@
+import { findPlaceholder, replacePlaceholder } from '../teams/placeholders.ts'
 import type { FastifyInstance } from 'fastify'
 import type { Db } from '../db.ts'
 import { createSession, findUserByEmail, findUserById, mailLocale } from '../accounts.ts'
@@ -18,6 +19,7 @@ type InvitationRow = {
   team_id: string | null
   team_admin: boolean
   team_scheduled: boolean
+  replaces_user_id: string | null
   created_at: Date
   expires_at: Date
   organization_name: string
@@ -39,6 +41,7 @@ function toInvitation(row: InvitationRow) {
     teamName: row.team_name,
     teamAdmin: row.team_admin,
     scheduled: row.team_scheduled,
+    replacesUserId: row.replaces_user_id,
     createdAt: row.created_at.toISOString(),
     expiresAt: row.expires_at.toISOString(),
   }
@@ -95,6 +98,10 @@ export async function acceptInvitation(
          ON CONFLICT (team_id, user_id) DO UPDATE SET is_admin = team_members.is_admin OR EXCLUDED.is_admin`,
         [inv.team_id, userId, inv.team_admin, inv.team_scheduled],
       )
+      // Einladung anstelle eines Platzhalters: die neue Person übernimmt dessen Einsätze
+      if (inv.replaces_user_id && (await findPlaceholder(client, inv.team_id, inv.replaces_user_id))) {
+        await replacePlaceholder(client, inv.team_id, inv.replaces_user_id, userId)
+      }
     }
     await client.query('UPDATE invitations SET accepted_at = now() WHERE id = $1', [inv.id])
     await client.query('COMMIT')
@@ -144,8 +151,10 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
     const teamId = (v.uuid(input, 'teamId', true) as string | null | undefined) ?? null
     const teamAdmin = v.boolean(input, 'teamAdmin') ?? false
     const scheduled = v.boolean(input, 'scheduled') ?? true
+    const replacesUserId = (v.uuid(input, 'replacesUserId', true) as string | null | undefined) ?? null
     if (!orgAdmin && !teamId) throw problems.invalidInput('Bitte ein Team wählen oder als Firmen-Admin einladen.')
     await checkInvitePermission(db, actor, organizationId, { orgAdmin, teamId })
+    if (replacesUserId && !(teamId && (await findPlaceholder(db, teamId, replacesUserId)))) throw problems.invalidInput('Unbekannter Platzhalter.')
     const inviter = (await findUserById(db, actor.userId))!
 
     const existing = await findUserByEmail(db, email)
@@ -160,6 +169,19 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
            ON CONFLICT (team_id, user_id) DO UPDATE SET is_admin = team_members.is_admin OR EXCLUDED.is_admin`,
           [teamId, existing.id, teamAdmin, scheduled],
         )
+        if (replacesUserId) {
+          const client = await db.connect()
+          try {
+            await client.query('BEGIN')
+            await replacePlaceholder(client, teamId, replacesUserId, existing.id)
+            await client.query('COMMIT')
+          } catch (error) {
+            await client.query('ROLLBACK')
+            throw error
+          } finally {
+            client.release()
+          }
+        }
         teamName = (await db.query<{ name: string }>('SELECT name FROM teams WHERE id = $1', [teamId])).rows[0]?.name
       }
       await audit(db, { organizationId, actorId: actor.userId, action: 'add', entity: teamId ? 'team_member' : 'org_admin', entityId: existing.id, data: { teamId, teamAdmin, orgAdmin } })
@@ -173,9 +195,9 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
 
     const token = randomToken()
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO invitations (organization_id, email, org_admin, team_id, team_admin, team_scheduled, token_hash, invited_by, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(days => $9)) RETURNING id`,
-      [organizationId, email, orgAdmin, teamId, teamAdmin, scheduled, hashToken(token), actor.userId, config.invitationDays],
+      `INSERT INTO invitations (organization_id, email, org_admin, team_id, team_admin, team_scheduled, token_hash, invited_by, expires_at, replaces_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(days => $9), $10) RETURNING id`,
+      [organizationId, email, orgAdmin, teamId, teamAdmin, scheduled, hashToken(token), actor.userId, config.invitationDays, replacesUserId],
     )
     const row = (await db.query<InvitationRow>(`${SELECT} WHERE i.id = $1`, [rows[0]!.id])).rows[0]!
     await audit(db, { organizationId, actorId: actor.userId, action: 'invite', entity: 'invitation', entityId: row.id, data: { email, orgAdmin, teamId, teamAdmin } })

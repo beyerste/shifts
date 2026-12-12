@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { del, get, patch, post } from '../api'
-import { Check, ErrorMessage, Field, Loading, Tabs, WeekdayPicker, useAction, useLoad } from '../components'
+import { Check, Dialog, ErrorMessage, Field, Loading, Tabs, WeekdayPicker, useAction, useLoad } from '../components'
 import { formatDate, todayIso } from '../dates'
 import { localized, useI18n } from '../i18n'
 import { Link, navigate, useLocation } from '../router'
@@ -57,8 +57,12 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
   const [email, setEmail] = useState('')
   const [admin, setAdmin] = useState(false)
   const [scheduled, setScheduled] = useState(true)
+  const [replaces, setReplaces] = useState('')
   const [message, setMessage] = useState('')
+  const [placeholderName, setPlaceholderName] = useState('')
+  const [editing, setEditing] = useState<Member>()
   const action = useAction()
+  const placeholders = members.filter((m) => m.placeholder)
 
   const update = (m: Member, changes: Partial<Pick<Member, 'admin' | 'scheduled'>>) =>
     void action.run(async () => {
@@ -78,13 +82,24 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
     e.preventDefault()
     setMessage('')
     void action.run(async () => {
-      const result = await post<InviteResult>(`/v1/organizations/${team.organizationId}/invitations`, { email, teamId: team.id, teamAdmin: admin, scheduled })
+      const result = await post<InviteResult>(`/v1/organizations/${team.organizationId}/invitations`, {
+        email, teamId: team.id, teamAdmin: admin, scheduled, ...(replaces ? { replacesUserId: replaces } : {}),
+      })
       setMessage(result.status === 'added' ? t('invite.added', { email }) : t('invite.sent', { email }))
       setEmail('')
       setAdmin(false)
       setScheduled(true)
+      setReplaces('')
       reload()
       invitations.reload()
+    })
+  }
+  const addPlaceholder = (e: FormEvent) => {
+    e.preventDefault()
+    void action.run(async () => {
+      await post(`/v1/teams/${team.id}/placeholders`, { displayName: placeholderName })
+      setPlaceholderName('')
+      reload()
     })
   }
   const revoke = (inv: Invitation) =>
@@ -110,14 +125,19 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
           {members.map((m) => (
             <tr key={m.userId}>
               <td>{m.displayName}</td>
-              <td className="muted">{m.email}</td>
+              <td className="muted">{m.placeholder ? <span className="badge">{t('placeholder.badge')}</span> : m.email}</td>
               <td>
-                <input type="checkbox" aria-label={t('member.admin')} checked={m.admin} disabled={action.busy} onChange={(e) => update(m, { admin: e.target.checked })} />
+                <input type="checkbox" aria-label={t('member.admin')} checked={m.admin} disabled={action.busy || m.placeholder} onChange={(e) => update(m, { admin: e.target.checked })} />
               </td>
               <td>
                 <input type="checkbox" aria-label={t('member.scheduled')} checked={m.scheduled} disabled={action.busy} onChange={(e) => update(m, { scheduled: e.target.checked })} />
               </td>
-              <td className="right">
+              <td className="right nowrap">
+                {m.placeholder ? (
+                  <button type="button" className="link" onClick={() => setEditing(m)}>
+                    {t('common.edit')}
+                  </button>
+                ) : null}{' '}
                 <button type="button" className="link danger" disabled={action.busy} onClick={() => remove(m)}>
                   {t('common.remove')}
                 </button>
@@ -136,6 +156,18 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
         </Field>
         <Check label={t('member.admin')} checked={admin} onChange={setAdmin} />
         <Check label={t('member.scheduled')} checked={scheduled} onChange={setScheduled} />
+        {placeholders.length ? (
+          <Field label={t('placeholder.inviteReplaces')} hint={t('placeholder.inviteReplacesHint')}>
+            <select value={replaces} onChange={(e) => setReplaces(e.target.value)}>
+              <option value="">{t('placeholder.noReplace')}</option>
+              {placeholders.map((p) => (
+                <option key={p.userId} value={p.userId}>
+                  {p.displayName}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
         {message ? <p className="success">{message}</p> : null}
         <div className="actions">
           <button type="submit" disabled={action.busy}>
@@ -143,6 +175,34 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
           </button>
         </div>
       </form>
+
+      <form className="card stack" onSubmit={addPlaceholder}>
+        <h2>{t('placeholder.title')}</h2>
+        <p className="muted small">{t('placeholder.intro')}</p>
+        <div className="inline">
+          <Field label={t('common.name')}>
+            <input required maxLength={60} value={placeholderName} placeholder={t('placeholder.example')} onChange={(e) => setPlaceholderName(e.target.value)} />
+          </Field>
+        </div>
+        <div className="actions">
+          <button type="submit" className="secondary" disabled={action.busy}>
+            {t('placeholder.add')}
+          </button>
+        </div>
+      </form>
+
+      {editing ? (
+        <PlaceholderDialog
+          team={team}
+          placeholder={editing}
+          members={members.filter((m) => !m.placeholder)}
+          onClose={() => setEditing(undefined)}
+          onSaved={() => {
+            setEditing(undefined)
+            reload()
+          }}
+        />
+      ) : null}
 
       {invitations.data?.length ? (
         <>
@@ -152,6 +212,9 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
               <li key={inv.id} className="row">
                 <span>{inv.email}</span>
                 <span className="muted small">{t('invite.expires', { date: formatDate(inv.expiresAt.slice(0, 10), locale) })}</span>
+                {inv.replacesUserId ? (
+                  <span className="muted small">{t('placeholder.replacesLabel', { name: members.find((m) => m.userId === inv.replacesUserId)?.displayName ?? '?' })}</span>
+                ) : null}
                 <button type="button" className="link danger" onClick={() => revoke(inv)}>
                   {t('invite.revoke')}
                 </button>
@@ -161,6 +224,63 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
         </>
       ) : null}
     </div>
+  )
+}
+
+/** Platzhalter umbenennen oder durch ein vorhandenes Mitglied ersetzen */
+function PlaceholderDialog(props: { team: Team; placeholder: Member; members: Member[]; onClose: () => void; onSaved: () => void }) {
+  const { t } = useI18n()
+  const [name, setName] = useState(props.placeholder.displayName)
+  const [replaceWith, setReplaceWith] = useState('')
+  const action = useAction()
+  const rename = (e: FormEvent) => {
+    e.preventDefault()
+    void action.run(async () => {
+      await patch(`/v1/teams/${props.team.id}/members/${props.placeholder.userId}`, { displayName: name })
+      props.onSaved()
+    })
+  }
+  const replace = () => {
+    const person = props.members.find((m) => m.userId === replaceWith)
+    if (!person || !confirm(t('placeholder.replaceConfirm', { placeholder: props.placeholder.displayName, name: person.displayName }))) return
+    void action.run(async () => {
+      await post(`/v1/teams/${props.team.id}/placeholders/${props.placeholder.userId}/replace`, { userId: replaceWith })
+      props.onSaved()
+    })
+  }
+  return (
+    <Dialog title={props.placeholder.displayName} onClose={props.onClose}>
+      <div className="stack">
+        <form className="stack" onSubmit={rename}>
+          <Field label={t('common.name')}>
+            <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <div className="actions">
+            <button type="submit" disabled={action.busy}>
+              {t('common.save')}
+            </button>
+          </div>
+        </form>
+        <h3>{t('placeholder.replaceTitle')}</h3>
+        <p className="muted small">{t('placeholder.replaceIntro')}</p>
+        <Field label={t('plan.person')}>
+          <select value={replaceWith} onChange={(e) => setReplaceWith(e.target.value)}>
+            <option value="">{t('common.choose')}</option>
+            {props.members.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.displayName}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <ErrorMessage error={action.error} />
+        <div className="actions">
+          <button type="button" className="secondary" disabled={action.busy || !replaceWith} onClick={replace}>
+            {t('placeholder.replace')}
+          </button>
+        </div>
+      </div>
+    </Dialog>
   )
 }
 

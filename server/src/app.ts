@@ -12,6 +12,7 @@ import { meRoutes } from './me/routes.ts'
 import { organizationRoutes } from './orgs/routes.ts'
 import { invitationRoutes } from './orgs/invitations.ts'
 import { teamRoutes } from './teams/routes.ts'
+import { placeholderRoutes } from './teams/placeholders.ts'
 import { shiftRoutes } from './plan/shiftRoutes.ts'
 import { planRoutes } from './plan/routes.ts'
 import { holidayRoutes } from './holidays/routes.ts'
@@ -81,6 +82,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(organizationRoutes)
   app.register(invitationRoutes)
   app.register(teamRoutes)
+  app.register(placeholderRoutes)
   app.register(shiftRoutes)
   app.register(planRoutes)
   app.register(holidayRoutes)

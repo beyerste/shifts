@@ -210,8 +210,8 @@ export async function organizationRoutes(app: FastifyInstance): Promise<void> {
     const id = v.idParam(request.params.id)
     const onlyAdmins = !(actor.organizationId === id && actor.orgAdmin)
     if (onlyAdmins && !actor.systemAdmin) throw actor.organizationId === id ? problems.forbidden() : problems.notFound()
-    const { rows } = await db.query<{ id: string; email: string; display_name: string; is_org_admin: boolean; created_at: Date; teams: { id: string; name: string; admin: boolean; scheduled: boolean }[]; providers: string[] }>(
-      `SELECT u.id, u.email, u.display_name, u.is_org_admin, u.created_at,
+    const { rows } = await db.query<{ id: string; email: string | null; display_name: string; is_org_admin: boolean; is_placeholder: boolean; created_at: Date; teams: { id: string; name: string; admin: boolean; scheduled: boolean }[]; providers: string[] }>(
+      `SELECT u.id, u.email, u.display_name, u.is_org_admin, u.is_placeholder, u.created_at,
          coalesce((SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'admin', m.is_admin, 'scheduled', m.is_scheduled) ORDER BY lower(t.name))
            FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.user_id = u.id), '[]') AS teams,
          array_remove(ARRAY[CASE WHEN u.password_hash IS NOT NULL THEN 'email' END]
@@ -224,6 +224,7 @@ export async function organizationRoutes(app: FastifyInstance): Promise<void> {
       email: r.email,
       displayName: r.display_name,
       orgAdmin: r.is_org_admin,
+      placeholder: r.is_placeholder,
       providers: r.providers,
       createdAt: r.created_at.toISOString(),
       ...(onlyAdmins ? {} : { teams: r.teams }),
@@ -238,6 +239,10 @@ export async function organizationRoutes(app: FastifyInstance): Promise<void> {
     const input = v.body(request.body)
     const orgAdmin = v.boolean(input, 'orgAdmin')
     const displayName = v.name(input, 'displayName', 60, true)
+    if (orgAdmin) {
+      const placeholder = (await db.query('SELECT 1 FROM users WHERE id = $1 AND is_placeholder', [userId])).rowCount
+      if (placeholder) throw problems.invalidInput('Ein Platzhalter kann kein Firmen-Admin sein.')
+    }
     const client = await db.connect()
     try {
       await client.query('BEGIN')
