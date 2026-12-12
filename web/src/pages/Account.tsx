@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { del, patch, post } from '../api'
+import { del, get, patch, post } from '../api'
 import { ErrorMessage, Field, useAction } from '../components'
 import { useI18n } from '../i18n'
 import { useLocation } from '../router'
@@ -25,6 +25,17 @@ export function AccountPage() {
   const pw = useAction()
   const ms = useAction()
   const linked = user.providers.includes('microsoft')
+  const exporting = useAction()
+  const download = () =>
+    void exporting.run(async () => {
+      const data = await get<{ exportedAt: string }>('/v1/me/export')
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `shifts-export-${data.exportedAt.slice(0, 10)}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+    })
 
   const saveProfile = (e: FormEvent) => {
     e.preventDefault()
@@ -125,6 +136,17 @@ export function AccountPage() {
       ) : null}
 
       {me!.organization ? <NotificationSettingsCard /> : null}
+
+      <div className="card stack">
+        <h2>{t('privacy.title')}</h2>
+        <p className="muted">{t('privacy.exportHint')}</p>
+        <ErrorMessage error={exporting.error} />
+        <div className="actions start">
+          <button type="button" className="secondary" disabled={exporting.busy} onClick={download}>
+            {t('privacy.export')}
+          </button>
+        </div>
+      </div>
     </section>
   )
 }

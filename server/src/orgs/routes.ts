@@ -18,6 +18,7 @@ type OrgRow = {
   color_primary: string | null
   color_accent: string | null
   blocked_at: Date | null
+  absence_retention_months: number | null
   created_at: Date
   logos: string[]
   user_count?: number
@@ -41,6 +42,7 @@ export function toOrganization(row: OrgRow) {
     colorPrimary: row.color_primary,
     colorAccent: row.color_accent,
     logos: row.logos,
+    absenceRetentionMonths: row.absence_retention_months,
     blocked: row.blocked_at !== null,
     createdAt: row.created_at.toISOString(),
     ...(row.user_count !== undefined ? { userCount: row.user_count, teamCount: row.team_count } : {}),
@@ -130,7 +132,7 @@ export async function organizationRoutes(app: FastifyInstance): Promise<void> {
     const name = v.name(input, 'name', 100, true)
     if (name !== undefined && !isOrgAdmin) requireSystemAdmin(actor)
     set('name', name)
-    const orgFields = ['locale', 'timezone', 'holidaySubdivision', 'colorPrimary', 'colorAccent']
+    const orgFields = ['locale', 'timezone', 'holidaySubdivision', 'colorPrimary', 'colorAccent', 'absenceRetentionMonths']
     if (orgFields.some((f) => input[f] !== undefined)) {
       if (!isOrgAdmin) throw actor.organizationId === id || actor.systemAdmin ? problems.forbidden() : problems.notFound()
       set('locale', v.oneOf(input, 'locale', v.LOCALES))
@@ -140,6 +142,10 @@ export async function organizationRoutes(app: FastifyInstance): Promise<void> {
       set('holiday_subdivision', subdivision(input, 'holidaySubdivision'))
       set('color_primary', brandColor(input, 'colorPrimary'))
       set('color_accent', brandColor(input, 'colorAccent'))
+      // Löschfrist für Abwesenheiten in Monaten, null = nie löschen
+      if (input.absenceRetentionMonths !== undefined) {
+        set('absence_retention_months', input.absenceRetentionMonths === null ? null : v.integer(input, 'absenceRetentionMonths', 1, 120))
+      }
     }
     if (!isOrgAdmin && !actor.systemAdmin) throw problems.notFound()
     if (sets.length) {

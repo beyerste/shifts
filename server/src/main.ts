@@ -4,6 +4,7 @@ import { loadConfig } from './config.ts'
 import { createPool, migrate } from './db.ts'
 import { createMailer } from './mail.ts'
 import { startNotificationWorker } from './notify/notify.ts'
+import { startRetentionWorker } from './privacy/routes.ts'
 
 const config = loadConfig()
 const db = createPool(config.database)
@@ -19,9 +20,11 @@ const app = buildApp({
 })
 
 const stopWorker = startNotificationWorker(db, mailer, config.publicUrl, (msg) => console.error(msg))
+const stopRetention = startRetentionWorker(db, (msg) => console.log(msg))
 
 const shutdown = async () => {
   stopWorker()
+  stopRetention()
   await app.close()
   await db.end()
   process.exit(0)

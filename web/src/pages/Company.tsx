@@ -190,13 +190,14 @@ function SettingsTab({ org }: { org: Organization }) {
   const [locale, setLocale] = useState(org.locale)
   const [timezone, setTimezone] = useState(org.timezone)
   const [subdivision, setSubdivision] = useState(org.holidaySubdivision)
+  const [retention, setRetention] = useState<number | null>(org.absenceRetentionMonths)
   const [saved, setSaved] = useState(false)
   const action = useAction()
   const save = (e: FormEvent) => {
     e.preventDefault()
     setSaved(false)
     void action.run(async () => {
-      await patch(`/v1/organizations/${org.id}`, { name, locale, timezone, holidaySubdivision: subdivision })
+      await patch(`/v1/organizations/${org.id}`, { name, locale, timezone, holidaySubdivision: subdivision, absenceRetentionMonths: retention })
       await reload()
       setSaved(true)
     })
@@ -225,6 +226,17 @@ function SettingsTab({ org }: { org: Organization }) {
       </div>
       <Field label={t('company.holidayRegion')} hint={t('company.holidayRegionHint')}>
         <HolidayRegionSelect value={subdivision} onChange={setSubdivision} inheritLabel={t('company.nationalOnly')} />
+      </Field>
+      <Field label={t('company.retention')} hint={t('company.retentionHint')}>
+        <select value={retention ?? ''} onChange={(e) => setRetention(e.target.value ? Number(e.target.value) : null)}>
+          {[6, 12, 24, 36, 60, 120].map((m) => (
+            <option key={m} value={m}>
+              {t('company.retentionMonths', { count: m })}
+            </option>
+          ))}
+          {retention !== null && ![6, 12, 24, 36, 60, 120].includes(retention) ? <option value={retention}>{t('company.retentionMonths', { count: retention })}</option> : null}
+          <option value="">{t('company.retentionNever')}</option>
+        </select>
       </Field>
       <ErrorMessage error={action.error} />
       {saved ? <p className="success">{t('common.saved')}</p> : null}

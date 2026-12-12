@@ -355,7 +355,8 @@ Weil die Software anderen Firmen angeboten wird, gilt die DSGVO von Anfang an:
 
 - **Strikte Trennung der Firmen** in jeder Abfrage (`organization_id`), mit Tests, die Zugriffe über Firmengrenzen ausschließen.
 - **Krankmeldungen** sind Gesundheitsdaten (Art. 9 DSGVO). Gespeichert wird nur „krank von–bis“, nie ein Grund. Normale Mitglieder sehen im Plan nur „fällt aus“, den Grund sehen nur Team-Admins und die Person selbst.
-- **Löschen und Export:** Firmen-Admins können Personen entfernen; Personen können ihre Daten exportieren. Alte Abwesenheiten werden nach einer einstellbaren Frist gelöscht oder anonymisiert.
+- **Löschen und Export:** Firmen-Admins können Personen entfernen (mit ihnen verschwinden Abwesenheiten, Mitgliedschaften, Tauschanfragen und Benachrichtigungen); System-Admins können Firmen samt allen Daten löschen. Jede Person kann unter „Konto“ alle zu ihr gespeicherten Daten als JSON herunterladen (Art. 15 und 20 DSGVO).
+- **Löschfristen:** Beendete Abwesenheiten werden nach einer Frist gelöscht, die die Firma einstellt (6 bis 120 Monate oder nie, Standard 24 Monate). Benachrichtigungen werden nach 180 Tagen gelöscht. Die API prüft das beim Start und danach alle sechs Stunden.
 - **Protokoll** aller Admin-Änderungen (`audit_log`).
 - Für den Betrieb für andere Firmen braucht es einen Auftragsverarbeitungsvertrag (AVV), Impressum und Datenschutzerklärung. Das ist eine organisatorische Aufgabe, keine technische.
 

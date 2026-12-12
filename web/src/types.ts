@@ -21,6 +21,7 @@ export type Organization = {
   colorPrimary: string | null
   colorAccent: string | null
   logos: string[]
+  absenceRetentionMonths: number | null
   blocked: boolean
   createdAt: string
   userCount?: number
