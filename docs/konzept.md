@@ -140,7 +140,7 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 ### Krankheit
 
 - Eine Person wird für einen oder mehrere Tage als krank markiert (wer das darf, siehe Rollen).
-- Die betroffenen Einsätze erscheinen als „fällt aus“, die **Aufgaben des aktuellen Tages** werden auf die anwesenden Personen der Rotation bzw. Schicht neu verteilt.
+- Die betroffenen Einsätze erscheinen als „fällt aus“, die **Aufgaben aller Tage der Krankmeldung** werden auf die anwesenden Personen der Rotation bzw. Schicht neu verteilt. Wird die Krankmeldung verlängert oder verkürzt, passt sich die Verteilung an.
 - Alle Team-Admins bekommen sofort eine **Nachricht, dass die Planung geprüft werden muss**, besonders bei wichtigen Schichten.
 - Die Person kann sich gesund melden; ein Admin kann eine Krankmeldung zurücknehmen.
 
@@ -186,7 +186,7 @@ Der Plan wird **nicht** für Monate im Voraus als fertige Tabelle gespeichert. G
 4. Ist die Person abwesend, rückt niemand automatisch nach:
    - normale Schicht: Der Einsatz **fällt aus**, ohne Vertretung.
    - wichtige Schicht: Der Einsatz ist **unbesetzt** und wird hervorgehoben, bis ein Team-Admin eine **Vertretung** einträgt. Die Seite schlägt dafür Personen vor, die an dem Tag da sind und keine überschneidende Schicht haben.
-5. Aufgaben den Einsätzen bzw. Personen zuordnen; bei Krankheit am aktuellen Tag neu verteilen.
+5. Aufgaben den Einsätzen bzw. Personen zuordnen; an jedem Tag einer Krankmeldung die Aufgaben der kranken Person auf die anwesenden Personen neu verteilen.
 
 Vorteile: Änderungen an Regeln wirken sofort, ohne dass Daten neu erzeugt werden müssen, und der Plan ist beliebig weit in die Zukunft sichtbar. Damit die Vergangenheit stabil bleibt, gelten Regeländerungen immer erst ab einem Stichtag (alte Fassung bekommt ein Enddatum, neue Fassung ein Startdatum).
 
@@ -334,8 +334,7 @@ Weil die Software anderen Firmen angeboten wird, gilt die DSGVO von Anfang an:
 
 ## Offene Fragen
 
-1. **Krankmeldung über mehrere Tage:** Sollen auch Aufgaben künftiger Tage neu verteilt werden, oder wirklich nur die des aktuellen Tages (wie in Issue #1)?
-2. **Aufgaben abhaken:** Sollen Aufgaben als erledigt markiert werden können, oder reicht die Anzeige?
-3. **Push auf Android:** Firebase Cloud Messaging ist der übliche Weg, schickt aber Daten über Google. Ist das in Ordnung, oder lieber nur E-Mail plus App-interne Hinweise?
-4. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
-5. **Sprachen:** Nur Deutsch, oder von Anfang an Deutsch und Englisch?
+1. **Aufgaben abhaken:** Sollen Aufgaben als erledigt markiert werden können, oder reicht die Anzeige?
+2. **Push auf Android:** Firebase Cloud Messaging ist der übliche Weg, schickt aber Daten über Google. Ist das in Ordnung, oder lieber nur E-Mail plus App-interne Hinweise?
+3. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
+4. **Sprachen:** Nur Deutsch, oder von Anfang an Deutsch und Englisch?
