@@ -50,7 +50,9 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
     const away = (plan.data?.absences ?? []).find((a) => a.userId === userId && a.from <= date && a.to >= date)
     return { reason: away ? (away.kind ?? 'away') : 'free' } as const
   }
-  const shiftName = (id: string) => plan.data?.shifts.find((s) => s.id === id)?.name ?? '?'
+  // Nur Personen ohne Schicht: in der Woche/im Monat alle, die an mindestens einem Tag keine haben; am Tag alle ohne Schicht an diesem Tag
+  const freeMembers = (plan.data?.members ?? []).filter((id) => range.some((d) => !personDay(id, d).shifts))
+  const freeToday = (plan.data?.members ?? []).filter((id) => !personDay(id, anchor).shifts)
   const taskCell = new Map<string, PlannedTask>()
   const taskRows = new Map<string, string>()
   for (const x of plan.data?.tasks ?? []) {
@@ -111,21 +113,17 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
             admin={admin}
             onEdit={setEditing}
           />
-          {plan.data.members.length ? (
+          {freeToday.length ? (
             <div className="stack day-section">
-              <h3>{t('plan.people')}</h3>
+              <h3>{t('plan.peopleFree')}</h3>
               <ul className="plain people-day">
-                {plan.data.members.map((userId) => {
-                  const x = personDay(userId, anchor)
+                {freeToday.map((userId) => {
+                  const reason = personDay(userId, anchor).reason ?? 'free'
                   return (
-                    <li key={userId} className={x.shifts ? 'row' : `row person-${x.reason}`}>
+                    <li key={userId} className={`row person-${reason}`}>
                       <span className="dot" style={{ background: colors.get(userId) }} aria-hidden="true" />
                       <strong>{names.get(userId) ?? '?'}</strong>
-                      <span className="muted">
-                        {x.shifts
-                          ? x.shifts.map((e) => `${shiftName(e.shiftId)} ${timeOf(e.start)}–${timeOf(e.end)}`).join(', ')
-                          : t(`plan.reasonOf.${x.reason}`)}
-                      </span>
+                      <span className="muted">{t(`plan.reasonOf.${reason}`)}</span>
                     </li>
                   )
                 })}
@@ -200,14 +198,14 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                   })}
                 </tr>
               ))}
-              {plan.data.members.length ? (
+              {freeMembers.length ? (
                 <tr className="task-head">
                   <th scope="rowgroup" colSpan={range.length + 1}>
-                    {t('plan.people')}
+                    {t('plan.peopleFree')}
                   </th>
                 </tr>
               ) : null}
-              {plan.data.members.map((userId) => (
+              {freeMembers.map((userId) => (
                 <tr key={userId} className="person-row">
                   <th scope="row">
                     <span className="dot" style={{ background: colors.get(userId) }} aria-hidden="true" />
@@ -215,14 +213,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                   </th>
                   {range.map((d) => {
                     const x = personDay(userId, d)
-                    if (x.shifts) {
-                      const label = x.shifts.map((e) => shiftName(e.shiftId)).join(', ')
-                      return (
-                        <td key={d} className="slot assigned" title={label} style={personStyle(colors.get(userId))}>
-                          {view === 'week' ? label : x.shifts.map((e) => initials(shiftName(e.shiftId))).join(' ')}
-                        </td>
-                      )
-                    }
+                    if (x.shifts) return <td key={d} className="empty" />
                     const label = t(`plan.reasonOf.${x.reason}`)
                     return (
                       <td key={d} className={`slot person-${x.reason}`} title={label}>

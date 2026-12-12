@@ -280,7 +280,7 @@
   "plan.noCandidates": "Niemand ist an diesem Tag frei.",
   "plan.nobody": "Niemand (fällt aus)",
   "plan.openCritical": "{count} wichtige Schicht(en) im Zeitraum sind nicht besetzt.",
-  "plan.people": "Personen",
+  "plan.peopleFree": "Ohne Schicht",
   "plan.person": "Person",
   "plan.planned": "laut Regel: {name}",
   "plan.reason.cover": "Vertretung",
