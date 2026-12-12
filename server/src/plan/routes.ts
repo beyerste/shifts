@@ -32,7 +32,10 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
     to,
     holidays: plan.holidays,
     entries,
-    shifts: rules.shifts.map((s) => ({ id: s.id, name: s.name, color: s.color, kind: s.kind, critical: s.critical })),
+    // Zeilen im Plan nach Anfangszeit, bei gleicher Zeit nach Name
+    shifts: [...rules.shifts]
+      .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name, 'de'))
+      .map((s) => ({ id: s.id, name: s.name, color: s.color, kind: s.kind, critical: s.critical, startTime: s.startTime, endTime: s.endTime })),
     people: rows.map((r) => ({ id: r.id, displayName: r.display_name })),
   }
 }

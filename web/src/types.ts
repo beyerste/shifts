@@ -127,7 +127,7 @@ export type TeamPlan = {
   to: string
   holidays: Holiday[]
   entries: Entry[]
-  shifts: { id: string; name: string; color: string; kind: 'regular' | 'holiday'; critical: boolean }[]
+  shifts: { id: string; name: string; color: string; kind: 'regular' | 'holiday'; critical: boolean; startTime: string; endTime: string }[]
   people: { id: string; displayName: string }[]
 }
 

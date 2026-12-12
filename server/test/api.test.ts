@@ -233,6 +233,8 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
       name: 'Bereitschaft', startTime: '16:00', endTime: '08:00', weekdays: 127, validFrom: '2027-01-04', assignment: 'rotation', rotationGroupId: weekly.id,
     }, admin), 201)
     const week = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-05&to=2027-01-06`, undefined, admin))
+    // Schichten im Plan nach Anfangszeit
+    assert.deepEqual(week.shifts.map((x: any) => x.startTime), ['06:00', '09:00', '16:00'])
     const standby = week.entries.filter((e: any) => e.shiftId !== frueh.id)
     assert.deepEqual(standby.map((e: any) => e.userId), [anna.id, ben.id])
     assert.equal((await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'X', unit: 'week', changeWeekday: 7, startDate: '2027-01-04', userIds: [anna.id] }, admin)).statusCode, 400)
