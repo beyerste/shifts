@@ -77,6 +77,14 @@ Eine Schicht hat:
 - Gültig von / bis (Enddatum optional)
 - Besetzung: **fest zugewiesen** (eine Person) oder **Rotation** (eine Rotationsgruppe)
 - Markierung **„wichtig“**: Diese Schicht darf nicht unbesetzt bleiben
+- Verhalten an **Feiertagen**: entfällt (Standard) oder findet statt
+
+### Feiertage
+
+- Gesetzliche Feiertage werden im Server berechnet (fest und ostergebunden), ohne externen Dienst. Zum Start: Deutschland mit allen Bundesländern; Österreich und Schweiz lassen sich später ergänzen.
+- Die Firma legt eine Standard-Region fest (Land und Bundesland); ein Team kann eine eigene Region haben, falls es an einem anderen Standort arbeitet.
+- Admins können **eigene freie Tage** ergänzen (z. B. Betriebsruhe, Heiligabend, Rosenmontag) und einzelne gesetzliche Feiertage für ihr Team ausblenden.
+- Feiertage erscheinen in allen Kalenderansichten. Urlaubsanträge zählen Feiertage nicht als Urlaubstage.
 
 ### Rotationsgruppen
 
@@ -134,13 +142,12 @@ Nicht Teil der ersten Etappen, aber im Datenmodell berücksichtigt:
 - **Wunsch- und Sperrzeiten** der Mitglieder, als Hinweis für Admins
 - **Änderungsverlauf** pro Einsatz (wer hat wann was geändert)
 - **PDF-Export** des Plans für den Aushang
-- **Feiertage** pro Bundesland, mit der Option, dass Schichten an Feiertagen entfallen
 
 ## Wie der Plan entsteht
 
 Der Plan wird **nicht** für Monate im Voraus als fertige Tabelle gespeichert. Gespeichert werden nur die **Regeln** (Schichten, Rotationen, Aufgaben) und die **Ausnahmen** (Tausch, Abwesenheit, manuelle Änderung). Für einen Zeitraum berechnet die API den Plan so:
 
-1. Für jeden Tag alle gültigen Schichten bestimmen (Wochentag, gültig von/bis, Feiertag).
+1. Für jeden Tag alle gültigen Schichten bestimmen (Wochentag, gültig von/bis). An einem Feiertag der Team-Region entfallen Schichten mit „entfällt an Feiertagen“.
 2. Besetzung bestimmen:
    - fest zugewiesen: die Person
    - Rotation: Position = (Anzahl Perioden seit Startdatum + Versatz der Schicht) mod Anzahl Personen
@@ -160,26 +167,31 @@ Vereinfachte Übersicht der Tabellen (PostgreSQL). Alle firmenbezogenen Tabellen
 
 ```
 organizations        id, name, slug, timezone, locale, logo_light, logo_dark,
-                     color_primary, color_accent, status, created_at
+                     color_primary, color_accent, holiday_country, holiday_subdivision,
+                     status, created_at
 users                id, organization_id (null nur beim System-Admin), email, name,
                      password_hash, is_system_admin, is_org_admin, locale, created_at
 user_identities      user_id, provider ('microsoft'), subject, tenant_id
 invitations          id, organization_id, team_id?, email, role, token_hash, expires_at, accepted_at
 refresh_tokens       wie bei Pfadra
 
-teams                id, organization_id, name, color, sick_report_policy
+teams                id, organization_id, name, color, holiday_country?, holiday_subdivision?,
+                     sick_report_policy
                      ('self_and_admins' | 'members' | 'admins', Standard 'members'),
                      created_at
 team_members         team_id, user_id, is_admin, is_scheduled, joined_at, left_at
 
 shifts               id, team_id, name, color, start_time, end_time, weekdays (bitmask),
-                     breaks (jsonb), valid_from, valid_to, is_critical,
+                     breaks (jsonb), valid_from, valid_to, is_critical, on_holiday ('skip' | 'run'),
                      assignment ('fixed' | 'rotation'), user_id?, rotation_group_id?,
                      rotation_offset
 rotation_groups      id, team_id, name, period_unit ('day' | 'week'), period_length, start_date
 rotation_entries     rotation_group_id, position, user_id? | shift_id?, valid_from, valid_to
 
-tasks                id, team_id, name, description, weekdays, valid_from, valid_to,
+custom_holidays      id, organization_id, team_id? (leer = ganze Firma), date, name,
+                     kind ('extra' | 'suppress')
+
+tasks                id, team_id, name, description, weekdays, on_holiday, valid_from, valid_to,
                      target ('shift' | 'rotation'), shift_id?, rotation_group_id?
 task_completions     task_id, date, user_id, completed_at
 
@@ -278,7 +290,7 @@ Weil die Software anderen Firmen angeboten wird, gilt die DSGVO von Anfang an:
 | Etappe | Inhalt |
 | --- | --- |
 | **1 Konzept** | dieses Dokument, Planregeln mit Prüfwerten, Issues pro Feature |
-| **2 MVP Backend und Web** | Repo-Gerüst, Install-Skripte (ein oder zwei Rechner), Anmeldung (E-Mail, Microsoft), Einladungen, System-/Firmen-/Team-Verwaltung, Branding, Schichten, Rotationen, Plan-Berechnung, „Meine Schichten“ und Team-Übersicht |
+| **2 MVP Backend und Web** | Repo-Gerüst, Install-Skripte (ein oder zwei Rechner), Anmeldung (E-Mail, Microsoft), Einladungen, System-/Firmen-/Team-Verwaltung, Branding, Feiertage, Schichten, Rotationen, Plan-Berechnung, „Meine Schichten“ und Team-Übersicht |
 | **3 Team-Funktionen** | Tausch, Urlaub mit Freigabe und Hinweis, Krankmeldung mit Admin-Nachricht und Neuverteilung, Aufgaben, E-Mail-Benachrichtigungen |
 | **4 Apps** | Android und iOS mit allen Funktionen, Push-Benachrichtigungen |
 
