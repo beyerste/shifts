@@ -442,11 +442,14 @@ function HolidaysTab({ team }: { team: Team }) {
         <h3>{t('holidays.addSuppress')}</h3>
         <select required value={suppress} onChange={(e) => setSuppress(e.target.value)}>
           <option value="">{t('common.choose')}</option>
-          {regions.data?.holidays.map((h) => (
-            <option key={h.key} value={h.key}>
-              {h.name[locale]}
-            </option>
-          ))}
+          {/* Nur gesetzliche Feiertage, die für das Team gelten */}
+          {holidays.data?.holidays
+            .filter((h) => !h.custom)
+            .map((h) => (
+              <option key={h.key} value={h.key}>
+                {localized(h.name, locale)}
+              </option>
+            ))}
         </select>
         <div className="actions">
           <button type="submit" disabled={action.busy || !suppress}>
