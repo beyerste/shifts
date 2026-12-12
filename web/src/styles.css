@@ -137,14 +137,14 @@ table.plan-grid { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 .holiday-name { display: block; font-weight: 400; font-size: 0.75rem; color: var(--ok); }
 .plan-grid.month td { min-width: 2.25rem; padding: 0.2rem; }
 .plan-grid td.empty { background: repeating-linear-gradient(45deg, transparent 0 6px, rgb(0 0 0 / 0.03) 6px 12px); }
-.plan-grid td.mine { background: color-mix(in srgb, var(--accent) 14%, white); font-weight: 600; }
+.plan-grid td.mine { font-weight: 700; }
 .plan-grid td.changed { box-shadow: inset 0 -3px 0 #c98a00; }
 .plan-grid td.dropped, .plan-grid td.open, .plan-grid td.unstaffed { color: var(--muted); font-style: italic; }
 .plan-grid td.alert { background: #fde7e5; color: var(--danger); font-style: normal; font-weight: 600; }
 .slot-button { background: none; border: none; color: inherit; font: inherit; padding: 0; width: 100%; justify-content: center; cursor: pointer; }
 .legend { list-style: none; display: flex; gap: 1.25rem; padding: 0; flex-wrap: wrap; }
 .slot-sample { display: inline-block; width: 1rem; height: 0.8rem; border: 1px solid var(--border); vertical-align: middle; }
-.slot-sample.assigned { background: color-mix(in srgb, var(--accent) 14%, white); }
+.slot-sample.assigned { background: linear-gradient(90deg, #4e79a7 0 4px, color-mix(in srgb, #4e79a7 30%, white) 4px); }
 .slot-sample.changed { box-shadow: inset 0 -3px 0 #c98a00; }
 .slot-sample.alert { background: #fde7e5; }
 

@@ -7,10 +7,10 @@ import { problems } from '../problem.ts'
 import * as v from '../validate.ts'
 
 /** Ist diese Person ein Platzhalter in diesem Team? */
-export async function findPlaceholder(db: Db | PoolClient, teamId: string, userId: string): Promise<{ id: string; display_name: string; is_scheduled: boolean } | undefined> {
+export async function findPlaceholder(db: Db | PoolClient, teamId: string, userId: string): Promise<{ id: string; display_name: string; is_scheduled: boolean; color: string | null } | undefined> {
   return (
-    await db.query<{ id: string; display_name: string; is_scheduled: boolean }>(
-      `SELECT u.id, u.display_name, m.is_scheduled FROM users u JOIN team_members m ON m.user_id = u.id AND m.team_id = $1
+    await db.query<{ id: string; display_name: string; is_scheduled: boolean; color: string | null }>(
+      `SELECT u.id, u.display_name, m.is_scheduled, m.color FROM users u JOIN team_members m ON m.user_id = u.id AND m.team_id = $1
        WHERE u.id = $2 AND u.is_placeholder`,
       [teamId, userId],
     )
@@ -25,8 +25,8 @@ export async function replacePlaceholder(client: PoolClient, teamId: string, pla
   const placeholder = await findPlaceholder(client, teamId, placeholderId)
   if (!placeholder) throw problems.notFound()
   await client.query(
-    `INSERT INTO team_members (team_id, user_id, is_admin, is_scheduled) VALUES ($1, $2, false, $3) ON CONFLICT (team_id, user_id) DO NOTHING`,
-    [teamId, userId, placeholder.is_scheduled],
+    `INSERT INTO team_members (team_id, user_id, is_admin, is_scheduled, color) VALUES ($1, $2, false, $3, $4) ON CONFLICT (team_id, user_id) DO NOTHING`,
+    [teamId, userId, placeholder.is_scheduled, placeholder.color],
   )
   await client.query('UPDATE shifts SET user_id = $3, updated_at = now() WHERE team_id = $1 AND user_id = $2', [teamId, placeholderId, userId])
   // Steht die Person schon in der Reihenfolge, fällt der Platzhalter nur weg (niemand steht doppelt drin)

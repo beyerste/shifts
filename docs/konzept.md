@@ -76,6 +76,8 @@ Eine Person gehört zu genau **einer Firma**, kann dort aber in **mehreren Teams
 - **Ersetzen:** Ein Platzhalter lässt sich durch ein vorhandenes Mitglied ersetzen, oder man lädt eine neue Person „anstelle des Platzhalters“ ein. Die echte Person übernimmt dann feste Schichten, Plätze in Rotationen und Änderungen im Plan; der Platzhalter wird gelöscht.
 - Ein Platzhalter, der noch eingeplant ist, lässt sich nicht einfach löschen, damit keine Lücken im Plan entstehen.
 
+**Farben:** Jedes Teammitglied hat eine Farbe, mit der seine Schichten im Plan eingefärbt werden. Ohne eigene Wahl vergibt das System automatisch eine Farbe aus einer Palette; Team-Admins können sie unter Mitglieder ändern. Die Farbe gilt pro Team, beim Ersetzen eines Platzhalters übernimmt die echte Person dessen Farbe.
+
 ### Firmen und Branding
 
 - Pro Firma: Name, Logo (hell und dunkel), Primär- und Akzentfarbe, Zeitzone, Sprache.
@@ -231,7 +233,7 @@ teams                id, organization_id, name, color, holiday_country?, holiday
                      sick_report_policy
                      ('self_and_admins' | 'members' | 'admins', Standard 'members'),
                      created_at
-team_members         team_id, user_id, is_admin, is_scheduled, joined_at, left_at
+team_members         team_id, user_id, is_admin, is_scheduled, color, joined_at, left_at
 
 shifts               id, team_id, name, color, start_time, end_time, weekdays (bitmask),
                      breaks (jsonb), valid_from, valid_to, is_critical,

@@ -233,6 +233,13 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
       name: 'Bereitschaft', startTime: '16:00', endTime: '08:00', weekdays: 127, validFrom: '2027-01-04', assignment: 'rotation', rotationGroupId: weekly.id,
     }, admin), 201)
     const week = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-05&to=2027-01-06`, undefined, admin))
+    // Farbe pro Person im Team: automatisch aus der Palette, vom Admin änderbar
+    const auto = ok(await request('GET', `/v1/teams/${team.id}/members`, undefined, admin)).find((m: any) => m.userId === anna.id).color
+    assert.match(auto, /^#[0-9a-f]{6}$/)
+    ok(await request('PATCH', `/v1/teams/${team.id}/members/${anna.id}`, { color: '#AA3377' }, admin), 204)
+    const colored = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-05&to=2027-01-05`, undefined, ben.token))
+    assert.equal(colored.people.find((p: any) => p.id === anna.id).color, '#aa3377')
+    assert.equal((await request('PATCH', `/v1/teams/${team.id}/members/${anna.id}`, { color: 'rot' }, admin)).statusCode, 400)
     // Schichten im Plan nach Anfangszeit
     assert.deepEqual(week.shifts.map((x: any) => x.startTime), ['06:00', '09:00', '16:00'])
     const standby = week.entries.filter((e: any) => e.shiftId !== frueh.id)

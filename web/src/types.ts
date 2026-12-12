@@ -48,7 +48,7 @@ export type Team = {
   memberCount?: number
 }
 
-export type Member = { userId: string; displayName: string; email?: string; admin: boolean; scheduled: boolean; placeholder: boolean }
+export type Member = { userId: string; displayName: string; email?: string; admin: boolean; scheduled: boolean; placeholder: boolean; color: string }
 
 export type Invitation = {
   id: string
@@ -128,7 +128,7 @@ export type TeamPlan = {
   holidays: Holiday[]
   entries: Entry[]
   shifts: { id: string; name: string; color: string; kind: 'regular' | 'holiday'; critical: boolean; startTime: string; endTime: string }[]
-  people: { id: string; displayName: string }[]
+  people: { id: string; displayName: string; color: string }[]
 }
 
 export type MyEntry = Entry & { teamId: string; teamName: string; teamColor: string; shiftName: string; shiftColor: string }

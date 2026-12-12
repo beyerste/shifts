@@ -26,7 +26,11 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
   const admin = !!team.data.admin
   const step = (dir: number) => setAnchor(view === 'week' ? addDays(anchor, 7 * dir) : addMonths(anchor, dir))
   const names = new Map((plan.data?.people ?? []).map((p) => [p.id, p.displayName]))
-  for (const m of members.data ?? []) names.set(m.userId, m.displayName)
+  const colors = new Map((plan.data?.people ?? []).map((p) => [p.id, p.color]))
+  for (const m of members.data ?? []) {
+    names.set(m.userId, m.displayName)
+    colors.set(m.userId, m.color)
+  }
   const range = days(from, to)
   const holidays = new Map<string, string>()
   for (const h of plan.data?.holidays ?? []) holidays.set(h.date, localized(h.name, locale))
@@ -103,7 +107,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                       e.reason ? t(`plan.reason.${e.reason}`) : '',
                     ].filter(Boolean).join(' · ')
                     return (
-                      <td key={d} className={classes} title={title}>
+                      <td key={d} className={classes} title={title} style={personStyle(e.userId && e.status === 'assigned' ? colors.get(e.userId) : undefined)}>
                         {admin ? (
                           <button type="button" className="slot-button" onClick={() => setEditing(e)}>
                             {view === 'week' ? label : short}
@@ -139,6 +143,12 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
       ) : null}
     </section>
   )
+}
+
+/** Zelle in der Farbe der Person: zarter Hintergrund, kräftiger Rand links */
+function personStyle(color: string | undefined) {
+  if (!color) return undefined
+  return { background: `color-mix(in srgb, ${color} 30%, white)`, borderLeft: `4px solid ${color}` }
 }
 
 function initials(name: string): string {

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { del, get, patch, post } from '../api'
 import { Check, Dialog, ErrorMessage, Field, Loading, Tabs, WeekdayPicker, useAction, useLoad } from '../components'
 import { formatDate, todayIso } from '../dates'
@@ -64,7 +64,7 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
   const action = useAction()
   const placeholders = members.filter((m) => m.placeholder)
 
-  const update = (m: Member, changes: Partial<Pick<Member, 'admin' | 'scheduled'>>) =>
+  const update = (m: Member, changes: Partial<Pick<Member, 'admin' | 'scheduled' | 'color'>>) =>
     void action.run(async () => {
       await patch(`/v1/teams/${team.id}/members/${m.userId}`, changes)
       reload()
@@ -118,6 +118,7 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
             <th>{t('common.email')}</th>
             <th>{t('member.admin')}</th>
             <th>{t('member.scheduled')}</th>
+            <th>{t('common.color')}</th>
             <th />
           </tr>
         </thead>
@@ -131,6 +132,9 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
               </td>
               <td>
                 <input type="checkbox" aria-label={t('member.scheduled')} checked={m.scheduled} disabled={action.busy} onChange={(e) => update(m, { scheduled: e.target.checked })} />
+              </td>
+              <td>
+                <MemberColor value={m.color} label={t('member.colorOf', { name: m.displayName })} onSave={(color) => update(m, { color })} />
               </td>
               <td className="right nowrap">
                 {m.placeholder ? (
@@ -224,6 +228,27 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
         </>
       ) : null}
     </div>
+  )
+}
+
+/** Farbe einer Person; speichert kurz nach der letzten Änderung (der Farbwähler meldet jede Bewegung) */
+function MemberColor({ value, label, onSave }: { value: string; label: string; onSave: (color: string) => void }) {
+  const [color, setColor] = useState(value)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => setColor(value), [value])
+  useEffect(() => () => clearTimeout(timer.current), [])
+  return (
+    <input
+      type="color"
+      aria-label={label}
+      value={color}
+      onChange={(e) => {
+        const next = e.target.value
+        setColor(next)
+        clearTimeout(timer.current)
+        timer.current = setTimeout(() => next !== value && onSave(next), 600)
+      }}
+    />
   )
 }
 
