@@ -1,7 +1,7 @@
 import type { Db } from '../db.ts'
 import type { TeamRow } from '../access.ts'
 import type { CustomHoliday } from '../holidays/calc.ts'
-import type { Override, RotationGroup, Shift, TeamRules } from './engine.ts'
+import type { DayTime, Override, RotationGroup, Shift, TeamRules } from './engine.ts'
 import type { IsoDate } from './dates.ts'
 
 export type ShiftRow = {
@@ -13,6 +13,7 @@ export type ShiftRow = {
   start_time: string
   end_time: string
   weekdays: number
+  day_times: DayTime[]
   breaks: { minutes: number; start?: string }[]
   valid_from: string
   valid_to: string | null
@@ -32,7 +33,7 @@ export type ShiftRow = {
 /** Datumsspalten als Text holen (kein Umweg über JavaScript-Date und Zeitzonen) */
 export const SHIFT_SELECT = `
   SELECT id, team_id, name, color, kind, to_char(start_time, 'HH24:MI') AS start_time, to_char(end_time, 'HH24:MI') AS end_time,
-    weekdays, breaks, valid_from::text, valid_to::text, is_critical, on_holiday, holiday_scope, holiday_keys, holiday_works,
+    weekdays, day_times, breaks, valid_from::text, valid_to::text, is_critical, on_holiday, holiday_scope, holiday_keys, holiday_works,
     assignment, user_id, rotation_group_id, source_shift_id, rotation_offset, sort
   FROM shifts`
 
@@ -45,6 +46,7 @@ export function toShift(row: ShiftRow): Shift {
     startTime: row.start_time,
     endTime: row.end_time,
     weekdays: row.weekdays,
+    dayTimes: row.day_times,
     breaks: row.breaks,
     validFrom: row.valid_from,
     validTo: row.valid_to,

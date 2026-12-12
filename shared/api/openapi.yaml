@@ -367,6 +367,11 @@ components:
         startTime: { type: string, example: '06:00' }
         endTime: { type: string, description: 'kleiner oder gleich startTime = endet am Folgetag' }
         weekdays: { type: integer, description: 'Bitmaske, Bit 0 = Montag' }
+        dayTimes:
+          type: array
+          maxItems: 7
+          description: 'Abweichende Zeiten pro Wochentag; Tage ohne Eintrag nutzen startTime/endTime'
+          items: { type: object, required: [weekday, startTime, endTime], properties: { weekday: { type: integer, minimum: 0, maximum: 6, description: '0 = Montag' }, startTime: { type: string, example: '06:00' }, endTime: { type: string, example: '12:00' } } }
         breaks: { type: array, items: { type: object, properties: { minutes: { type: integer }, start: { type: string } } } }
         validFrom: { type: string, format: date }
         validTo: { type: [string, 'null'], format: date }

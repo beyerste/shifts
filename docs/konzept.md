@@ -89,6 +89,7 @@ Eine Person gehört zu genau **einer Firma**, kann dort aber in **mehreren Teams
 Eine Schicht hat:
 
 - Name, Farbe, Start- und Endzeit (darf über Mitternacht gehen), Wochentage (beliebig, auch Samstag und Sonntag)
+- Arbeitszeiten wahlweise pro Wochentag, z. B. Mo–Do 06:00–14:00 und Fr 06:00–12:00
 - optional Pausen (Dauer oder feste Uhrzeit)
 - Gültig von / bis (Enddatum optional)
 - Besetzung: **fest zugewiesen** (eine Person) oder **Rotation** (eine Rotationsgruppe)
@@ -235,7 +236,7 @@ teams                id, organization_id, name, color, holiday_country?, holiday
                      created_at
 team_members         team_id, user_id, is_admin, is_scheduled, color, joined_at, left_at
 
-shifts               id, team_id, name, color, start_time, end_time, weekdays (bitmask),
+shifts               id, team_id, name, color, start_time, end_time, weekdays (bitmask), day_times (jsonb, Zeiten je Wochentag),
                      breaks (jsonb), valid_from, valid_to, is_critical,
                      kind ('regular' | 'holiday'), on_holiday ('skip' | 'run', nur bei 'per_shift'),
                      holiday_scope ('all' | 'selected'), holiday_works (bool),

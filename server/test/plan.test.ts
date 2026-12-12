@@ -83,6 +83,14 @@ describe('1. Grundsätze', () => {
     assert.equal(e.durationMinutes, 480)
     assert.equal(e.workMinutes, 450)
   })
+  test('abweichende Zeiten pro Wochentag: Freitag 06:00–12:00', () => {
+    const rules = team({ shifts: [shift({ id: 'frueh', dayTimes: [{ weekday: 4, startTime: '06:00', endTime: '12:00' }] })] })
+    const [mo, , , , fr] = createPlanner(rules).plan('2027-01-04', '2027-01-08').entries
+    assert.equal(mo!.end, '2027-01-04T14:00:00+01:00')
+    assert.equal(fr!.start, '2027-01-08T06:00:00+01:00')
+    assert.equal(fr!.end, '2027-01-08T12:00:00+01:00')
+    assert.equal(fr!.durationMinutes, 6 * 60)
+  })
 })
 
 describe('2. Rotation', () => {
