@@ -422,7 +422,7 @@ components:
         to: { type: string, format: date }
         holidays: { type: array, items: { $ref: '#/components/schemas/Holiday' } }
         entries: { type: array, items: { $ref: '#/components/schemas/Entry' } }
-        shifts: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, color: { type: string }, kind: { type: string }, critical: { type: boolean } } } }
+        shifts: { type: array, description: nach Anfangszeit sortiert, items: { type: object, properties: { id: { type: string }, name: { type: string }, color: { type: string }, kind: { type: string }, critical: { type: boolean }, startTime: { type: string }, endTime: { type: string } } } }
         people: { type: array, items: { type: object, properties: { id: { type: string }, displayName: { type: string } } } }
     MyPlan:
       type: object
