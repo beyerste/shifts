@@ -456,6 +456,8 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.equal((await request('POST', '/v1/absences/sick', { userId: anna.id, from: '2027-02-01', to: '2027-02-01' }, ben.token)).statusCode, 403)
     assert.equal((await request('POST', '/v1/absences/sick', { from: '2027-02-01', to: '2027-02-01' }, ben.token)).statusCode, 403)
     const bySelfAdmin = ok(await request('POST', '/v1/absences/sick', { userId: ben.id, from: '2027-02-01', to: '2027-02-02' }, admin), 201)
+    // Auch wer als Admin selbst einträgt, bekommt die Nachricht (Beleg in der Glocke)
+    assert.match(ok(await request('GET', '/v1/me/notifications', undefined, admin)).items[0].title, /Krankmeldung: Ben/)
     // Ben meldet sich gesund: Krankmeldung, die in der Zukunft beginnt, entfällt
     assert.equal(ok(await request('POST', `/v1/absences/${bySelfAdmin.id}/end`, {}, ben.token)).status, 'cancelled')
 

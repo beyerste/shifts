@@ -169,7 +169,7 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 
 - Eine Person wird für einen oder mehrere Tage als krank markiert (wer das darf, siehe Rollen).
 - Die betroffenen Einsätze erscheinen als „fällt aus“, die **Aufgaben aller Tage der Krankmeldung** werden auf die anwesenden Personen der Rotation bzw. Schicht neu verteilt. Wird die Krankmeldung verlängert oder verkürzt, passt sich die Verteilung an.
-- Alle Team-Admins bekommen sofort eine **Nachricht, dass die Planung geprüft werden muss**, besonders bei wichtigen Schichten.
+- Alle Team-Admins bekommen sofort eine **Nachricht, dass die Planung geprüft werden muss**, besonders bei wichtigen Schichten Das gilt auch für Admins, die die Krankmeldung selbst eintragen, ebenso bei Urlaubsanträgen.
 - Die Person kann sich gesund melden; ein Admin kann eine Krankmeldung zurücknehmen.
 - Gesund melden beendet die Krankmeldung gestern; beginnt sie erst heute oder später, entfällt sie. Verlängern oder verkürzen darf, wer auch krankmelden darf; bei einer Verlängerung bekommen die Admins erneut eine Nachricht.
 
