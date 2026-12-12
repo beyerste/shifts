@@ -264,7 +264,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
         <SickDialog
           people={
             admin || team.data.sickReportPolicy === 'members'
-              ? (members.data ?? []).filter((m) => !m.placeholder).map((m) => ({ userId: m.userId, displayName: m.displayName }))
+              ? (members.data ?? []).map((m) => ({ userId: m.userId, displayName: m.placeholder ? `${m.displayName} (${t('placeholder.badge')})` : m.displayName }))
               : undefined
           }
           onClose={() => setSick(false)}

@@ -269,6 +269,8 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const ph2 = ok(await request('POST', `/v1/teams/${team.id}/placeholders`, { displayName: 'Aushilfe' }, admin), 201)
     // Mitglieder dürfen keine Platzhalter anlegen
     assert.equal((await request('POST', `/v1/teams/${team.id}/placeholders`, { displayName: 'X' }, anna.token)).statusCode, 403)
+    // Platzhalter lassen sich krank melden (Standard: jedes Mitglied darf)
+    assert.equal(ok(await request('POST', '/v1/absences/sick', { userId: ph.userId, from: '2027-03-01', to: '2027-03-02' }, anna.token), 201).userId, ph.userId)
 
     const group = ok(await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'Pforte', unit: 'day', startDate: '2027-01-04', userIds: [anna.id, ph.userId] }, admin), 201)
     const shift = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {

@@ -160,7 +160,8 @@ function VacationDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
 export function SickDialog({ people, onClose, onSaved }: { people?: { userId: string; displayName: string }[]; onClose: () => void; onSaved: () => void }) {
   const { t } = useI18n()
   const { me } = useApp()
-  const [userId, setUserId] = useState(me!.user.id)
+  // Ohne mich in der Liste (z. B. Admin, der nicht eingeplant ist) die erste Person vorwählen
+  const [userId, setUserId] = useState(!people?.length || people.some((p) => p.userId === me!.user.id) ? me!.user.id : people[0]!.userId)
   const [from, setFrom] = useState(todayIso())
   const [to, setTo] = useState(todayIso())
   const action = useAction()
@@ -174,7 +175,7 @@ export function SickDialog({ people, onClose, onSaved }: { people?: { userId: st
   return (
     <Dialog title={t('absence.reportSick')} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        {people && people.length > 1 ? (
+        {people && people.some((p) => p.userId !== me!.user.id) ? (
           <Field label={t('plan.person')}>
             <select value={userId} onChange={(e) => setUserId(e.target.value)}>
               {people.map((p) => (
@@ -315,7 +316,7 @@ export function AbsencesTab({ team, members }: { team: Team; members: Member[] }
       </ul>
       {sick ? (
         <SickDialog
-          people={members.filter((m) => !m.placeholder).map((m) => ({ userId: m.userId, displayName: m.displayName }))}
+          people={members.map((m) => ({ userId: m.userId, displayName: m.placeholder ? `${m.displayName} (${t('placeholder.badge')})` : m.displayName }))}
           onClose={() => setSick(false)}
           onSaved={() => {
             setSick(false)
