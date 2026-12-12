@@ -178,6 +178,7 @@ Nicht Teil der ersten Etappen, aber im Datenmodell berücksichtigt:
 - **Wunsch- und Sperrzeiten** der Mitglieder, als Hinweis für Admins
 - **Änderungsverlauf** pro Einsatz (wer hat wann was geändert)
 - **PDF-Export** des Plans für den Aushang
+- **Selbstregistrierung von Firmen** (mit Testphase und ggf. Bezahlung); bis dahin legt der System-Admin Firmen an
 
 ## Wie der Plan entsteht
 
@@ -342,4 +343,4 @@ Weil die Software anderen Firmen angeboten wird, gilt die DSGVO von Anfang an:
 
 ## Offene Fragen
 
-1. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
+Zurzeit keine. Alle Fragen aus der ersten Fassung sind entschieden und oben eingearbeitet.
