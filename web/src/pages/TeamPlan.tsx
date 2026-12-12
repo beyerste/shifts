@@ -1,0 +1,206 @@
+import { useState } from 'react'
+import { del, get, put } from '../api'
+import { Dialog, ErrorMessage, Loading, Tabs, useAction, useLoad } from '../components'
+import { addDays, addMonths, days, formatDate, mondayOf, monthEnd, monthStart, timeOf, todayIso, weekday } from '../dates'
+import { localized, useI18n } from '../i18n'
+import { Link } from '../router'
+import { useApp } from '../state'
+import type { Entry, Member, Team, TeamPlan } from '../types'
+
+type View = 'week' | 'month'
+
+export function TeamPlanPage({ teamId }: { teamId: string }) {
+  const { t, locale } = useI18n()
+  const { me } = useApp()
+  const [view, setView] = useState<View>('week')
+  const [anchor, setAnchor] = useState(todayIso())
+  const from = view === 'week' ? mondayOf(anchor) : monthStart(anchor)
+  const to = view === 'week' ? addDays(from, 6) : monthEnd(anchor)
+  const team = useLoad(() => get<Team>(`/v1/teams/${teamId}`), [teamId])
+  const members = useLoad(() => get<Member[]>(`/v1/teams/${teamId}/members`), [teamId])
+  const plan = useLoad(() => get<TeamPlan>(`/v1/teams/${teamId}/plan?from=${from}&to=${to}`), [teamId, from, to])
+  const [editing, setEditing] = useState<Entry>()
+
+  if (team.error) return <ErrorMessage error={team.error} />
+  if (!team.data) return <Loading />
+  const admin = !!team.data.admin
+  const step = (dir: number) => setAnchor(view === 'week' ? addDays(anchor, 7 * dir) : addMonths(anchor, dir))
+  const names = new Map((plan.data?.people ?? []).map((p) => [p.id, p.displayName]))
+  for (const m of members.data ?? []) names.set(m.userId, m.displayName)
+  const range = days(from, to)
+  const holidays = new Map<string, string>()
+  for (const h of plan.data?.holidays ?? []) holidays.set(h.date, localized(h.name, locale))
+  const cell = new Map<string, Entry>()
+  for (const e of plan.data?.entries ?? []) cell.set(`${e.shiftId}|${e.date}`, e)
+  // Nur Schichten zeigen, die im Zeitraum vorkommen
+  const shifts = (plan.data?.shifts ?? []).filter((s) => range.some((d) => cell.has(`${s.id}|${d}`)))
+  const openCritical = (plan.data?.entries ?? []).filter((e) => e.critical && (e.status === 'dropped' || e.status === 'unstaffed' || e.status === 'open'))
+
+  return (
+    <section>
+      <div className="page-head">
+        <h1>
+          <span className="dot big" style={{ background: team.data.color }} aria-hidden="true" />
+          {team.data.name}
+        </h1>
+        {admin ? (
+          <Link className="button secondary" href={`/teams/${teamId}/verwaltung`}>
+            {t('team.manage')}
+          </Link>
+        ) : null}
+      </div>
+      <div className="toolbar">
+        <Tabs<View> tabs={[{ key: 'week', label: t('plan.week') }, { key: 'month', label: t('plan.month') }]} value={view} onChange={setView} />
+        <button type="button" className="secondary" onClick={() => step(-1)} aria-label={t('common.previous')}>
+          ‹
+        </button>
+        <input type="date" value={anchor} onChange={(e) => e.target.value && setAnchor(e.target.value)} aria-label={t('plan.goTo')} />
+        <button type="button" className="secondary" onClick={() => step(1)} aria-label={t('common.next')}>
+          ›
+        </button>
+        <button type="button" className="link" onClick={() => setAnchor(todayIso())}>
+          {t('common.today')}
+        </button>
+      </div>
+      {admin && openCritical.length ? (
+        <p className="notice warn">{t('plan.openCritical', { count: openCritical.length })}</p>
+      ) : null}
+      <ErrorMessage error={plan.error} />
+      {!plan.data ? <Loading /> : null}
+      {plan.data && shifts.length === 0 ? <p className="muted">{t('plan.empty')}</p> : null}
+      {plan.data && shifts.length ? (
+        <div className="grid-wrap">
+          <table className={`plan-grid ${view}`}>
+            <thead>
+              <tr>
+                <th scope="col">{t('plan.shift')}</th>
+                {range.map((d) => (
+                  <th key={d} scope="col" className={[d === todayIso() ? 'today' : '', weekday(d) >= 5 ? 'weekend' : '', holidays.has(d) ? 'holiday' : ''].join(' ')} title={holidays.get(d)}>
+                    {formatDate(d, locale, view === 'week' ? { weekday: 'short', day: 'numeric', month: 'numeric' } : { weekday: 'narrow', day: 'numeric' })}
+                    {view === 'week' && holidays.has(d) ? <span className="holiday-name">{holidays.get(d)}</span> : null}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {shifts.map((s) => (
+                <tr key={s.id}>
+                  <th scope="row">
+                    <span className="dot" style={{ background: s.color }} aria-hidden="true" />
+                    {s.name}
+                    {s.critical ? <span className="badge critical small">!</span> : null}
+                  </th>
+                  {range.map((d) => {
+                    const e = cell.get(`${s.id}|${d}`)
+                    if (!e) return <td key={d} className="empty" />
+                    const label = e.userId ? names.get(e.userId) ?? '?' : t(`plan.status.${e.status}`)
+                    const short = e.userId ? initials(label) : '–'
+                    const mine = e.userId === me!.user.id
+                    const classes = ['slot', e.status, mine ? 'mine' : '', e.critical && e.status !== 'assigned' ? 'alert' : '', e.reason ? 'changed' : ''].join(' ')
+                    const title = [
+                      `${timeOf(e.start)}–${timeOf(e.end)}`,
+                      e.absence ? t('plan.absent', { name: names.get(e.absence.userId) ?? '?' }) + (e.absence.kind ? ` (${t(`absence.${e.absence.kind}`)})` : '') : '',
+                      e.reason ? t(`plan.reason.${e.reason}`) : '',
+                    ].filter(Boolean).join(' · ')
+                    return (
+                      <td key={d} className={classes} title={title}>
+                        {admin ? (
+                          <button type="button" className="slot-button" onClick={() => setEditing(e)}>
+                            {view === 'week' ? label : short}
+                          </button>
+                        ) : view === 'week' ? label : short}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      <ul className="legend muted small">
+        <li><span className="slot-sample assigned" /> {t('plan.legend.assigned')}</li>
+        <li><span className="slot-sample changed" /> {t('plan.legend.changed')}</li>
+        <li><span className="slot-sample alert" /> {t('plan.legend.alert')}</li>
+      </ul>
+      {editing && admin ? (
+        <AssignDialog
+          teamId={teamId}
+          entry={editing}
+          members={members.data ?? []}
+          shiftName={plan.data?.shifts.find((s) => s.id === editing.shiftId)?.name ?? ''}
+          names={names}
+          onClose={() => setEditing(undefined)}
+          onSaved={() => {
+            setEditing(undefined)
+            plan.reload()
+          }}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('')
+}
+
+function AssignDialog(props: { teamId: string; entry: Entry; members: Member[]; shiftName: string; names: Map<string, string>; onClose: () => void; onSaved: () => void }) {
+  const { t, locale } = useI18n()
+  const { entry } = props
+  const [userId, setUserId] = useState<string>(entry.userId ?? '')
+  const action = useAction()
+  const save = () =>
+    void action.run(async () => {
+      await put(`/v1/teams/${props.teamId}/plan/overrides`, { shiftId: entry.shiftId, date: entry.date, userId: userId || null })
+      props.onSaved()
+    })
+  const reset = () =>
+    void action.run(async () => {
+      await del(`/v1/teams/${props.teamId}/plan/overrides?shiftId=${entry.shiftId}&date=${entry.date}`)
+      props.onSaved()
+    })
+  const absent = entry.absence?.userId
+  return (
+    <Dialog title={`${props.shiftName} · ${formatDate(entry.date, locale, { weekday: 'long', day: 'numeric', month: 'long' })}`} onClose={props.onClose}>
+      <div className="stack">
+        <p className="muted">
+          {timeOf(entry.start)}–{timeOf(entry.end)}
+          {entry.plannedUserId ? ` · ${t('plan.planned', { name: props.names.get(entry.plannedUserId) ?? '?' })}` : ''}
+        </p>
+        {absent ? <p className="notice">{t('plan.absent', { name: props.names.get(absent) ?? '?' })}</p> : null}
+        {entry.critical ? <p className="muted small">{t('plan.coverHint')}</p> : null}
+        <label className="field">
+          <span className="field-label">{t('plan.person')}</span>
+          <select value={userId} onChange={(e) => setUserId(e.target.value)}>
+            <option value="">{t('plan.nobody')}</option>
+            {props.members
+              .filter((m) => m.userId !== absent)
+              .map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.displayName}
+                  {m.scheduled ? '' : ` (${t('member.notScheduled')})`}
+                </option>
+              ))}
+          </select>
+        </label>
+        <ErrorMessage error={action.error} />
+        <div className="actions">
+          {entry.reason === 'manual' ? (
+            <button type="button" className="secondary" disabled={action.busy} onClick={reset}>
+              {t('plan.reset')}
+            </button>
+          ) : null}
+          <button type="button" disabled={action.busy} onClick={save}>
+            {t('common.save')}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}

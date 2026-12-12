@@ -1,0 +1,389 @@
+import { useState, type FormEvent } from 'react'
+import { del, get, patch, post } from '../api'
+import { Check, ErrorMessage, Field, Loading, Tabs, WeekdayPicker, useAction, useLoad } from '../components'
+import { formatDate, todayIso } from '../dates'
+import { localized, useI18n } from '../i18n'
+import { Link, navigate, useLocation } from '../router'
+import { useApp } from '../state'
+import type { CustomHoliday, Holiday, HolidayMode, Invitation, InviteResult, Member, Regions, SickPolicy, Team } from '../types'
+import { RotationsTab, ShiftsTab } from './ShiftEditor'
+
+type Tab = 'members' | 'shifts' | 'rotations' | 'holidays' | 'settings'
+const TABS: Tab[] = ['members', 'shifts', 'rotations', 'holidays', 'settings']
+
+export function TeamAdminPage({ teamId }: { teamId: string }) {
+  const { t } = useI18n()
+  const { search } = useLocation()
+  const initial = (search.get('tab') as Tab | null) ?? 'members'
+  const [tab, setTab] = useState<Tab>(TABS.includes(initial) ? initial : 'members')
+  const team = useLoad(() => get<Team>(`/v1/teams/${teamId}`), [teamId])
+  const members = useLoad(() => get<Member[]>(`/v1/teams/${teamId}/members`), [teamId])
+
+  if (team.error) return <ErrorMessage error={team.error} />
+  if (!team.data || !members.data) return <Loading />
+  if (!team.data.admin) return <p className="error">{t('error.forbidden')}</p>
+
+  const change = (next: Tab) => {
+    setTab(next)
+    history.replaceState(null, '', `?tab=${next}`)
+  }
+  return (
+    <section>
+      <div className="page-head">
+        <h1>
+          <span className="dot big" style={{ background: team.data.color }} aria-hidden="true" />
+          {team.data.name}
+        </h1>
+        <Link className="button secondary" href={`/teams/${teamId}`}>
+          {t('team.toPlan')}
+        </Link>
+      </div>
+      <Tabs<Tab> tabs={TABS.map((k) => ({ key: k, label: t(`team.tab.${k}`) }))} value={tab} onChange={change} />
+      <div className="tab-body">
+        {tab === 'members' ? <MembersTab team={team.data} members={members.data} reload={members.reload} /> : null}
+        {tab === 'shifts' ? <ShiftsTab team={team.data} members={members.data} /> : null}
+        {tab === 'rotations' ? <RotationsTab team={team.data} members={members.data} /> : null}
+        {tab === 'holidays' ? <HolidaysTab team={team.data} /> : null}
+        {tab === 'settings' ? <SettingsTab team={team.data} onSaved={team.setData} /> : null}
+      </div>
+    </section>
+  )
+}
+
+function MembersTab({ team, members, reload }: { team: Team; members: Member[]; reload: () => void }) {
+  const { t, locale } = useI18n()
+  const { me, reload: reloadMe } = useApp()
+  const invitations = useLoad(() => get<Invitation[]>(`/v1/organizations/${team.organizationId}/invitations?teamId=${team.id}`), [team.id])
+  const [email, setEmail] = useState('')
+  const [admin, setAdmin] = useState(false)
+  const [scheduled, setScheduled] = useState(true)
+  const [message, setMessage] = useState('')
+  const action = useAction()
+
+  const update = (m: Member, changes: Partial<Pick<Member, 'admin' | 'scheduled'>>) =>
+    void action.run(async () => {
+      await patch(`/v1/teams/${team.id}/members/${m.userId}`, changes)
+      reload()
+      if (m.userId === me!.user.id) await reloadMe()
+    })
+  const remove = (m: Member) => {
+    if (!confirm(t('member.removeConfirm', { name: m.displayName }))) return
+    void action.run(async () => {
+      await del(`/v1/teams/${team.id}/members/${m.userId}`)
+      reload()
+      if (m.userId === me!.user.id) await reloadMe()
+    })
+  }
+  const invite = (e: FormEvent) => {
+    e.preventDefault()
+    setMessage('')
+    void action.run(async () => {
+      const result = await post<InviteResult>(`/v1/organizations/${team.organizationId}/invitations`, { email, teamId: team.id, teamAdmin: admin, scheduled })
+      setMessage(result.status === 'added' ? t('invite.added', { email }) : t('invite.sent', { email }))
+      setEmail('')
+      setAdmin(false)
+      setScheduled(true)
+      reload()
+      invitations.reload()
+    })
+  }
+  const revoke = (inv: Invitation) =>
+    void action.run(async () => {
+      await del(`/v1/invitations/${inv.id}`)
+      invitations.reload()
+    })
+
+  return (
+    <div className="stack">
+      <ErrorMessage error={action.error} />
+      <table className="list">
+        <thead>
+          <tr>
+            <th>{t('common.name')}</th>
+            <th>{t('common.email')}</th>
+            <th>{t('member.admin')}</th>
+            <th>{t('member.scheduled')}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((m) => (
+            <tr key={m.userId}>
+              <td>{m.displayName}</td>
+              <td className="muted">{m.email}</td>
+              <td>
+                <input type="checkbox" aria-label={t('member.admin')} checked={m.admin} disabled={action.busy} onChange={(e) => update(m, { admin: e.target.checked })} />
+              </td>
+              <td>
+                <input type="checkbox" aria-label={t('member.scheduled')} checked={m.scheduled} disabled={action.busy} onChange={(e) => update(m, { scheduled: e.target.checked })} />
+              </td>
+              <td className="right">
+                <button type="button" className="link danger" disabled={action.busy} onClick={() => remove(m)}>
+                  {t('common.remove')}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {members.length === 0 ? <p className="muted">{t('member.none')}</p> : null}
+      <p className="muted small">{t('member.scheduledHint')}</p>
+
+      <form className="card stack" onSubmit={invite}>
+        <h2>{t('invite.formTitle')}</h2>
+        <Field label={t('common.email')}>
+          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Check label={t('member.admin')} checked={admin} onChange={setAdmin} />
+        <Check label={t('member.scheduled')} checked={scheduled} onChange={setScheduled} />
+        {message ? <p className="success">{message}</p> : null}
+        <div className="actions">
+          <button type="submit" disabled={action.busy}>
+            {t('invite.send')}
+          </button>
+        </div>
+      </form>
+
+      {invitations.data?.length ? (
+        <>
+          <h2>{t('invite.open')}</h2>
+          <ul className="plain">
+            {invitations.data.map((inv) => (
+              <li key={inv.id} className="row">
+                <span>{inv.email}</span>
+                <span className="muted small">{t('invite.expires', { date: formatDate(inv.expiresAt.slice(0, 10), locale) })}</span>
+                <button type="button" className="link danger" onClick={() => revoke(inv)}>
+                  {t('invite.revoke')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+export function HolidayRegionSelect({ value, onChange, inheritLabel }: { value: string | null; onChange: (v: string | null) => void; inheritLabel: string }) {
+  const { locale } = useI18n()
+  const regions = useLoad(() => get<Regions>('/v1/holiday-regions'), [])
+  return (
+    <select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">{inheritLabel}</option>
+      {regions.data?.regions.map((r) => (
+        <option key={r.code} value={r.code}>
+          {r.name[locale]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function HolidaysTab({ team }: { team: Team }) {
+  const { t, locale } = useI18n()
+  const [year, setYear] = useState(Number(todayIso().slice(0, 4)))
+  const holidays = useLoad(() => get<{ subdivision: string | null; holidays: Holiday[] }>(`/v1/teams/${team.id}/holidays?year=${year}`), [team.id, year])
+  const custom = useLoad(() => get<CustomHoliday[]>(`/v1/organizations/${team.organizationId}/custom-holidays?teamId=${team.id}`), [team.id])
+  const regions = useLoad(() => get<Regions>('/v1/holiday-regions'), [])
+  const [date, setDate] = useState('')
+  const [name, setName] = useState('')
+  const [yearly, setYearly] = useState(false)
+  const [suppress, setSuppress] = useState('')
+  const action = useAction()
+  const reload = () => {
+    holidays.reload()
+    custom.reload()
+  }
+  const add = (body: object) =>
+    void action.run(async () => {
+      await post(`/v1/organizations/${team.organizationId}/custom-holidays`, { ...body, teamId: team.id })
+      setDate('')
+      setName('')
+      setYearly(false)
+      setSuppress('')
+      reload()
+    })
+  const remove = (id: string) =>
+    void action.run(async () => {
+      await del(`/v1/custom-holidays/${id}`)
+      reload()
+    })
+  const holidayName = (key: string) => {
+    const h = regions.data?.holidays.find((x) => x.key === key)
+    return h ? h.name[locale] : key
+  }
+  const regionName = regions.data?.regions.find((r) => r.code === holidays.data?.subdivision)?.name[locale]
+
+  return (
+    <div className="stack">
+      <div className="toolbar">
+        <button type="button" className="secondary" onClick={() => setYear(year - 1)} aria-label={t('common.previous')}>
+          ‹
+        </button>
+        <strong>{year}</strong>
+        <button type="button" className="secondary" onClick={() => setYear(year + 1)} aria-label={t('common.next')}>
+          ›
+        </button>
+        <span className="muted">{regionName ? t('holidays.region', { region: regionName }) : t('holidays.nationalOnly')}</span>
+      </div>
+      <ErrorMessage error={holidays.error ?? action.error} />
+      <ul className="plain">
+        {holidays.data?.holidays.map((h) => (
+          <li key={h.date + h.key} className="row">
+            <span className="date-col">{formatDate(h.date, locale, { weekday: 'short', day: 'numeric', month: 'long' })}</span>
+            <span>{localized(h.name, locale)}</span>
+            {h.custom ? <span className="badge">{t('holidays.custom')}</span> : null}
+          </li>
+        ))}
+      </ul>
+
+      <h2>{t('holidays.customTitle')}</h2>
+      <ul className="plain">
+        {custom.data?.map((c) => (
+          <li key={c.id} className="row">
+            {c.kind === 'extra' ? (
+              <span>
+                {formatDate(c.date, locale, c.yearly ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' })} · {c.name}
+                {c.yearly ? ` (${t('holidays.yearly')})` : ''}
+              </span>
+            ) : (
+              <span>{t('holidays.suppressed', { name: holidayName(c.holidayKey) })}</span>
+            )}
+            <span className="muted small">{c.teamId ? t('holidays.forTeam') : t('holidays.forCompany')}</span>
+            {c.teamId ? (
+              <button type="button" className="link danger" onClick={() => remove(c.id)}>
+                {t('common.remove')}
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <form
+        className="card stack"
+        onSubmit={(e) => {
+          e.preventDefault()
+          add({ kind: 'extra', date, name, yearly })
+        }}
+      >
+        <h3>{t('holidays.addExtra')}</h3>
+        <div className="inline">
+          <Field label={t('common.date')}>
+            <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field label={t('common.name')}>
+            <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+        </div>
+        <Check label={t('holidays.yearly')} checked={yearly} onChange={setYearly} />
+        <div className="actions">
+          <button type="submit" disabled={action.busy}>
+            {t('common.add')}
+          </button>
+        </div>
+      </form>
+      <form
+        className="card stack"
+        onSubmit={(e) => {
+          e.preventDefault()
+          add({ kind: 'suppress', holidayKey: suppress })
+        }}
+      >
+        <h3>{t('holidays.addSuppress')}</h3>
+        <select required value={suppress} onChange={(e) => setSuppress(e.target.value)}>
+          <option value="">{t('common.choose')}</option>
+          {regions.data?.holidays.map((h) => (
+            <option key={h.key} value={h.key}>
+              {h.name[locale]}
+            </option>
+          ))}
+        </select>
+        <div className="actions">
+          <button type="submit" disabled={action.busy || !suppress}>
+            {t('holidays.suppress')}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function SettingsTab({ team, onSaved }: { team: Team; onSaved: (t: Team) => void }) {
+  const { t } = useI18n()
+  const { me, reload } = useApp()
+  const [name, setName] = useState(team.name)
+  const [color, setColor] = useState(team.color)
+  const [subdivision, setSubdivision] = useState(team.holidaySubdivision)
+  const [holidayMode, setHolidayMode] = useState<HolidayMode>(team.holidayMode)
+  const [workdays, setWorkdays] = useState(team.workdays)
+  const [sickPolicy, setSickPolicy] = useState<SickPolicy>(team.sickReportPolicy)
+  const [saved, setSaved] = useState(false)
+  const action = useAction()
+  const save = (e: FormEvent) => {
+    e.preventDefault()
+    setSaved(false)
+    void action.run(async () => {
+      onSaved(await patch<Team>(`/v1/teams/${team.id}`, { name, color, holidaySubdivision: subdivision, holidayMode, workdays, sickReportPolicy: sickPolicy }))
+      setSaved(true)
+      await reload()
+    })
+  }
+  const remove = () => {
+    if (!confirm(t('team.deleteConfirm', { name: team.name }))) return
+    void action.run(async () => {
+      await del(`/v1/teams/${team.id}`)
+      await reload()
+      navigate('/firma')
+    })
+  }
+  return (
+    <form className="stack" onSubmit={save}>
+      <div className="inline">
+        <Field label={t('common.name')}>
+          <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={t('common.color')}>
+          <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
+        </Field>
+      </div>
+      <Field label={t('team.holidayRegion')}>
+        <HolidayRegionSelect value={subdivision} onChange={setSubdivision} inheritLabel={t('team.regionFromCompany')} />
+      </Field>
+      <fieldset className="stack">
+        <legend>{t('team.holidayMode')}</legend>
+        {(['holiday_shifts', 'off', 'regular', 'per_shift'] as const).map((mode) => (
+          <label key={mode} className="radio">
+            <input type="radio" name="holidayMode" checked={holidayMode === mode} onChange={() => setHolidayMode(mode)} />
+            <span>
+              <strong>{t(`holidayMode.${mode}`)}</strong>
+              <span className="muted small block">{t(`holidayMode.${mode}.hint`)}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <Field label={t('team.workdays')} hint={t('team.workdaysHint')}>
+        <WeekdayPicker value={workdays} onChange={(v) => v && setWorkdays(v)} />
+      </Field>
+      <fieldset className="stack">
+        <legend>{t('team.sickPolicy')}</legend>
+        {(['members', 'self_and_admins', 'admins'] as const).map((p) => (
+          <label key={p} className="radio">
+            <input type="radio" name="sickPolicy" checked={sickPolicy === p} onChange={() => setSickPolicy(p)} />
+            <span>{t(`sickPolicy.${p}`)}</span>
+          </label>
+        ))}
+      </fieldset>
+      <ErrorMessage error={action.error} />
+      {saved ? <p className="success">{t('common.saved')}</p> : null}
+      <div className="actions">
+        {me!.user.orgAdmin ? (
+          <button type="button" className="secondary danger" disabled={action.busy} onClick={remove}>
+            {t('team.delete')}
+          </button>
+        ) : null}
+        <button type="submit" disabled={action.busy}>
+          {t('common.save')}
+        </button>
+      </div>
+    </form>
+  )
+}

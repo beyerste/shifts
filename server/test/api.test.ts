@@ -289,6 +289,7 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     mails.length = 0
     ok(await request('POST', `/v1/organizations/${org.id}/invitations`, { email: 'mia@muster.de', teamId: team.id }, admin), 201)
     const invitation = linkToken(await waitForMail(), 'einladung')
+    assert.deepEqual(ok(await request('GET', '/v1/auth/providers')), { microsoft: true })
 
     const flow = async (mode: string, code: string, extra: object = {}, token?: string) => {
       const start = ok(await request('POST', '/v1/auth/microsoft/start', { mode, ...extra }, token))

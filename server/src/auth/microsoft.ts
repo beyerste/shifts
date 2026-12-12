@@ -99,6 +99,9 @@ export async function microsoftRoutes(app: FastifyInstance): Promise<void> {
 
   const back = (params: Record<string, string>) => `${config.publicUrl}/anmelden/microsoft#${new URLSearchParams(params).toString()}`
 
+  /** Öffentlich: Welche Anmeldewege gibt es? (für die Anmeldeseite) */
+  app.get('/v1/auth/providers', async () => ({ microsoft: !!microsoft }))
+
   app.post('/v1/auth/microsoft/start', async (request) => {
     startIp(request.ip)
     if (!microsoft) throw problems.providerNotConfigured()
