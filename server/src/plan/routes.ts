@@ -4,7 +4,7 @@ import { teamAccess, type TeamRow } from '../access.ts'
 import { problems } from '../problem.ts'
 import * as v from '../validate.ts'
 import { dayNumber, today } from './dates.ts'
-import { createPlanner, type Entry } from './engine.ts'
+import { createPlanner, coverCandidates, type Entry } from './engine.ts'
 import { loadTeamRules, teamRegion } from './load.ts'
 import { memberColor } from '../teams/colors.ts'
 import { notify } from '../notify/notify.ts'
@@ -20,7 +20,7 @@ function range(query: { from?: string; to?: string }) {
   return { from, to }
 }
 
-export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string, to: string, admin: boolean) {
+export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string, to: string, admin: boolean, viewerId?: string) {
   const { db } = app.deps
   const rules = await loadTeamRules(db, team, from, to)
   const plan = createPlanner(rules).plan(from, to)
@@ -31,8 +31,8 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
      WHERE u.id = ANY ($1::uuid[])`,
     [[...userIds], team.id],
   )
-  // Art der Abwesenheit (Urlaub, Krankheit) sehen nur Admins; alle anderen sehen „fällt aus“
-  const entries = admin ? plan.entries : plan.entries.map((e) => (e.absence ? { ...e, absence: { userId: e.absence.userId } } : e))
+  // Art der Abwesenheit (Urlaub, Krankheit) sehen nur Admins und die Person selbst; alle anderen sehen „fällt aus“
+  const entries = admin ? plan.entries : plan.entries.map((e) => (e.absence && e.absence.userId !== viewerId ? { ...e, absence: { userId: e.absence.userId } } : e))
   return {
     from,
     to,
@@ -84,7 +84,7 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
     const actor = await app.actor(request)
     const access = await teamAccess(db, actor, v.idParam(request.params.id))
     const { from, to } = range(request.query)
-    return teamPlan(app, access.team, from, to, access.admin)
+    return teamPlan(app, access.team, from, to, access.admin, actor.userId)
   })
 
   /** Eigene Einsätze über alle Teams */
@@ -133,6 +133,61 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
     await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'override', entity: 'plan', entityId: shiftId, data: { date, userId } })
     await notifyChange(app, access.team, actor.userId, shiftId, date, before)
     return teamPlan(app, access.team, date, date, true)
+  })
+
+  /** Vorschläge für eine Vertretung: anwesende, eingeplante Mitglieder ohne anderen Einsatz an dem Tag */
+  app.get<{ Params: { id: string }; Querystring: { date?: string } }>('/v1/teams/:id/plan/cover-candidates', async (request) => {
+    const actor = await app.actor(request)
+    const access = await teamAccess(db, actor, v.idParam(request.params.id), 'admin')
+    const date = v.dateParam(request.query.date, 'date')
+    const rules = await loadTeamRules(db, access.team, date, date)
+    const plan = createPlanner(rules).plan(date, date)
+    const members = (await db.query<{ user_id: string; display_name: string }>(
+      `SELECT m.user_id, u.display_name FROM team_members m JOIN users u ON u.id = m.user_id
+       WHERE m.team_id = $1 AND m.is_scheduled ORDER BY lower(u.display_name)`,
+      [access.team.id],
+    )).rows
+    const free = new Set(coverCandidates(plan.entries, date, members.map((m) => m.user_id), rules.absences))
+    return members.filter((m) => free.has(m.user_id)).map((m) => ({ userId: m.user_id, displayName: m.display_name }))
+  })
+
+  /** Vertretung für eine wichtige Schicht eintragen (nur Team-Admins) */
+  app.put<{ Params: { id: string } }>('/v1/teams/:id/plan/covers', async (request) => {
+    const actor = await app.actor(request)
+    const access = await teamAccess(db, actor, v.idParam(request.params.id), 'admin')
+    const input = v.body(request.body)
+    const shiftId = v.uuid(input, 'shiftId')!
+    const date = v.date(input, 'date')!
+    const userId = v.uuid(input, 'userId')!
+    const shift = (await db.query<{ is_critical: boolean }>('SELECT is_critical FROM shifts WHERE id = $1 AND team_id = $2', [shiftId, access.team.id])).rows[0]
+    if (!shift) throw problems.invalidInput('Unbekannte Schicht.')
+    if (!shift.is_critical) throw problems.conflict('Vertretungen gibt es nur für wichtige Schichten.')
+    const member = (await db.query('SELECT 1 FROM team_members WHERE team_id = $1 AND user_id = $2', [access.team.id, userId])).rowCount
+    if (!member) throw problems.invalidInput('Die Person ist nicht im Team.')
+    const before = await entryOf(app, access.team, shiftId, date)
+    if (!before) throw problems.invalidInput('An diesem Tag gibt es diese Schicht nicht.')
+    const rules = await loadTeamRules(db, access.team, date, date)
+    if (rules.absences?.some((a) => a.userId === userId && a.from <= date && a.to >= date)) throw problems.conflict('Die Person ist an diesem Tag abwesend.')
+    await db.query(
+      `INSERT INTO plan_overrides (team_id, shift_id, date, reason, user_id, created_by) VALUES ($1, $2, $3, 'cover', $4, $5)
+       ON CONFLICT (shift_id, date, reason) DO UPDATE SET user_id = EXCLUDED.user_id, created_by = EXCLUDED.created_by, created_at = now()`,
+      [access.team.id, shiftId, date, userId, actor.userId],
+    )
+    await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'cover', entity: 'plan', entityId: shiftId, data: { date, userId } })
+    await notifyChange(app, access.team, actor.userId, shiftId, date, before)
+    return teamPlan(app, access.team, date, date, true)
+  })
+
+  app.delete<{ Params: { id: string }; Querystring: { shiftId?: string; date?: string } }>('/v1/teams/:id/plan/covers', async (request, reply) => {
+    const actor = await app.actor(request)
+    const access = await teamAccess(db, actor, v.idParam(request.params.id), 'admin')
+    const shiftId = v.idParam(request.query.shiftId)
+    const date = v.dateParam(request.query.date, 'date')
+    const before = await entryOf(app, access.team, shiftId, date)
+    await db.query(`DELETE FROM plan_overrides WHERE team_id = $1 AND shift_id = $2 AND date = $3 AND reason = 'cover'`, [access.team.id, shiftId, date])
+    await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'uncover', entity: 'plan', entityId: shiftId, data: { date } })
+    await notifyChange(app, access.team, actor.userId, shiftId, date, before)
+    return reply.code(204).send()
   })
 
   app.delete<{ Params: { id: string }; Querystring: { shiftId?: string; date?: string } }>('/v1/teams/:id/plan/overrides', async (request, reply) => {

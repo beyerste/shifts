@@ -99,6 +99,100 @@ paths:
     put:
       requestBody: { content: { application/json: { schema: { type: object, properties: { channels: { type: object, additionalProperties: { enum: [email, off] } }, upcomingLeadMinutes: { type: [integer, 'null'], enum: [30, 60, 120, 240, 720, 1440, null] } } } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationSettings' } } } } }
+  /v1/me/absences:
+    get:
+      summary: Eigene Abwesenheiten (bis ein Jahr zurück)
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Absence' } } } } } }
+    post:
+      summary: Urlaub beantragen; Admins jedes Teams der Person werden benachrichtigt
+      requestBody: { content: { application/json: { schema: { type: object, required: [kind, from, to], properties: { kind: { enum: [vacation] }, from: { type: string, format: date }, to: { type: string, format: date }, note: { type: string, maxLength: 500 } } } } } }
+      responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Absence' } } } }, '409': { $ref: '#/components/responses/Problem' } }
+  /v1/me/absences/preview:
+    get:
+      summary: Urlaubstage und wichtige Schichten pro Team, bevor der Antrag gestellt wird
+      parameters: [{ name: from, in: query, required: true, schema: { type: string, format: date } }, { name: to, in: query, required: true, schema: { type: string, format: date } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AbsenceImpact' } } } } } }
+  /v1/absences/sick:
+    post:
+      summary: Krankmelden (ohne userId = sich selbst); wer andere melden darf, legt das Team fest
+      requestBody: { content: { application/json: { schema: { type: object, required: [from, to], properties: { userId: { type: string, format: uuid }, from: { type: string, format: date }, to: { type: string, format: date } } } } } }
+      responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Absence' } } } }, '403': { $ref: '#/components/responses/Problem' } }
+  /v1/absences/{id}:
+    patch:
+      summary: Krankmeldung verlängern oder verkürzen
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { from: { type: string, format: date }, to: { type: string, format: date } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Absence' } } } } }
+  /v1/absences/{id}/end:
+    post:
+      summary: Gesund melden (Krankmeldung endet gestern oder entfällt)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Absence' } } } } }
+  /v1/absences/{id}/cancel:
+    post:
+      summary: Eigenen Urlaub zurückziehen bzw. Krankmeldung zurücknehmen (Admins)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Absence' } } } } }
+  /v1/absences/{id}/decision:
+    post:
+      summary: Urlaub im eigenen Team freigeben oder ablehnen
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [teamId, approve], properties: { teamId: { type: string, format: uuid }, approve: { type: boolean } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Absence' } } } } }
+  /v1/teams/{id}/absences:
+    get:
+      summary: 'Für Team-Admins: beantragte und freigegebene Abwesenheiten der Mitglieder mit Auswirkung'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: from, in: query, schema: { type: string, format: date } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { allOf: [{ $ref: '#/components/schemas/Absence' }, { type: object, properties: { impact: { $ref: '#/components/schemas/AbsenceImpact' } } }] } } } } } }
+  /v1/teams/{id}/plan/cover-candidates:
+    get:
+      summary: Vorschläge für eine Vertretung (anwesend, eingeplant, ohne anderen Einsatz)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: date, in: query, required: true, schema: { type: string, format: date } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { userId: { type: string }, displayName: { type: string } } } } } } } }
+  /v1/teams/{id}/plan/covers:
+    put:
+      summary: Vertretung für eine wichtige Schicht eintragen
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [shiftId, date, userId], properties: { shiftId: { type: string, format: uuid }, date: { type: string, format: date }, userId: { type: string, format: uuid } } } } } }
+      responses: { '200': { description: Plan des Tages }, '409': { $ref: '#/components/responses/Problem' } }
+    delete:
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: shiftId, in: query, required: true, schema: { type: string } }, { name: date, in: query, required: true, schema: { type: string } }]
+      responses: { '204': { description: OK } }
+  /v1/me/swaps:
+    get:
+      summary: Eigene Tauschanfragen (gestellt und erhalten), offene zuerst
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Swap' } } } } } }
+  /v1/teams/{id}/swaps:
+    get:
+      summary: 'Verlauf im Team: Admins sehen alle, Mitglieder ihre eigenen'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Swap' } } } } } }
+    post:
+      summary: Tausch (give + take) oder Übernahme (nur give) anfragen
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toUserId, give]
+              properties:
+                toUserId: { type: string, format: uuid }
+                give: { type: array, items: { type: object, properties: { shiftId: { type: string }, date: { type: string, format: date } } } }
+                take: { type: array, items: { type: object, properties: { shiftId: { type: string }, date: { type: string, format: date } } } }
+                message: { type: string, maxLength: 500 }
+      responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Swap' } } } }, '409': { $ref: '#/components/responses/Problem' } }
+  /v1/teams/{id}/swap-candidates:
+    get:
+      summary: Mitglieder, die an dem Tag anwesend sind (ohne Platzhalter und ohne mich)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: date, in: query, required: true, schema: { type: string, format: date } }]
+      responses: { '200': { description: OK } }
+  /v1/swaps/{id}/accept:
+    post: { summary: 'Annehmen (angefragte Person); der Plan wird sofort angepasst', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /v1/swaps/{id}/decline:
+    post: { summary: Ablehnen (angefragte Person), parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /v1/swaps/{id}/withdraw:
+    post: { summary: Zurückziehen (anfragende Person), parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
   /v1/me/identities/microsoft:
     delete: { responses: { '204': { description: Verbindung gelöst }, '409': { $ref: '#/components/responses/Problem' } } }
   /v1/me/plan:
@@ -362,6 +456,38 @@ components:
         admin: { type: boolean }
         member: { type: boolean }
         memberCount: { type: integer }
+    Swap:
+      type: object
+      properties:
+        id: { type: string }
+        teamId: { type: string }
+        teamName: { type: string }
+        from: { type: object, properties: { userId: { type: string }, displayName: { type: string } } }
+        to: { type: object, properties: { userId: { type: string }, displayName: { type: string } } }
+        status: { enum: [open, accepted, declined, withdrawn, expired] }
+        message: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        answeredAt: { type: [string, 'null'], format: date-time }
+        items: { type: array, items: { type: object, properties: { shiftId: { type: string }, date: { type: string, format: date }, direction: { enum: [give, take] }, shiftName: { type: string } } } }
+    Absence:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        displayName: { type: string }
+        kind: { enum: [vacation, sick] }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        status: { enum: [requested, approved, rejected, cancelled] }
+        note: { type: [string, 'null'] }
+        approvals: { type: array, items: { type: object, properties: { teamId: { type: string }, teamName: { type: string }, status: { enum: [pending, approved, rejected] }, decidedBy: { type: [string, 'null'] } } } }
+    AbsenceImpact:
+      type: object
+      properties:
+        teamId: { type: string }
+        teamName: { type: string }
+        days: { type: integer, description: 'Urlaubstage nach den Arbeitstagen des Teams, ohne Feiertage' }
+        criticalShifts: { type: array, items: { type: object, properties: { shiftId: { type: string }, shiftName: { type: string }, date: { type: string, format: date } } } }
     NotificationSettings:
       type: object
       properties:

@@ -12,7 +12,7 @@ import { migrate } from '../src/db.ts'
 import type { Mail } from '../src/mail.ts'
 import { hashPassword } from '../src/auth/passwords.ts'
 import type { MicrosoftIdentity } from '../src/auth/microsoft.ts'
-import { processEmailQueue, scheduleUpcoming } from '../src/notify/notify.ts'
+import { processEmailQueue, scheduleUnstaffed, scheduleUpcoming } from '../src/notify/notify.ts'
 
 const url = process.env.SHIFTS_TEST_DATABASE_URL
 const PASSWORD = 'Schichtplan-123'
@@ -380,6 +380,156 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const reminder = ok(await request('GET', '/v1/me/notifications', undefined, ben.token)).items[0]
     assert.equal(reminder.event, 'upcoming_shift')
     assert.match(reminder.text, /beginnt am Mi\., 6\. Jan\. um 08:00/)
+  })
+
+  test('Urlaub mit Freigabe, Krankmeldung und Vertretung', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const ben = await joinTeam(org.id, team.id, admin, 'ben@muster.de', 'Ben')
+    const cem = await joinTeam(org.id, team.id, admin, 'cem@muster.de', 'Cem')
+    // Olga (Firmen-Admin) ist Team-Admin, aber nicht eingeplant
+    ok(await request('POST', `/v1/teams/${team.id}/members`, { userId: (await request('GET', '/v1/me', undefined, admin)).json().user.id, admin: true, scheduled: false }, admin), 204)
+    const frueh = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Frühdienst', startTime: '06:00', endTime: '14:00', weekdays: 31, critical: true, validFrom: '2027-01-04', assignment: 'fixed', userId: anna.id,
+    }, admin), 201)
+    const spaet = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Spätdienst', startTime: '14:00', endTime: '22:00', weekdays: 31, validFrom: '2027-01-04', assignment: 'fixed', userId: ben.id,
+    }, admin), 201)
+    const planOf = async (token: string, from = '2027-01-04', to = from) => ok(await request('GET', `/v1/teams/${team.id}/plan?from=${from}&to=${to}`, undefined, token))
+    const slot = (plan: any, shiftId: string, date: string) => plan.entries.find((e: any) => e.shiftId === shiftId && e.date === date)
+
+    // Vorschau und Antrag: 5 Urlaubstage, 5 wichtige Schichten würden unbesetzt
+    const preview = ok(await request('GET', '/v1/me/absences/preview?from=2027-01-04&to=2027-01-10', undefined, anna.token))
+    assert.equal(preview[0].days, 5)
+    assert.equal(preview[0].criticalShifts.length, 5)
+    const vacation = ok(await request('POST', '/v1/me/absences', { kind: 'vacation', from: '2027-01-04', to: '2027-01-10', note: 'Skiurlaub' }, anna.token), 201)
+    assert.equal(vacation.status, 'requested')
+    assert.equal(vacation.approvals[0].status, 'pending')
+    const adminInbox = ok(await request('GET', '/v1/me/notifications', undefined, admin)).items
+    assert.match(adminInbox[0].text, /Anna beantragt Urlaub .* 5 wichtige Schicht/)
+    // Noch nicht freigegeben: Anna ist eingeplant; doppelter Antrag geht nicht
+    assert.equal(slot(await planOf(admin), frueh.id, '2027-01-04').userId, anna.id)
+    assert.equal((await request('POST', '/v1/me/absences', { kind: 'vacation', from: '2027-01-08', to: '2027-01-12' }, anna.token)).statusCode, 409)
+    // Nur Admins entscheiden
+    assert.equal((await request('POST', `/v1/absences/${vacation.id}/decision`, { teamId: team.id, approve: true }, ben.token)).statusCode, 403)
+    const pending = ok(await request('GET', `/v1/teams/${team.id}/absences`, undefined, admin))
+    assert.equal(pending[0].impact.criticalShifts.length, 5)
+    const approved = ok(await request('POST', `/v1/absences/${vacation.id}/decision`, { teamId: team.id, approve: true }, admin))
+    assert.equal(approved.status, 'approved')
+    assert.match(ok(await request('GET', '/v1/me/notifications', undefined, anna.token)).items[0].title, /Urlaub freigegeben/)
+
+    // Im Plan: wichtige Schicht unbesetzt; die Art der Abwesenheit sehen nur Admins und Anna selbst
+    const adminPlan = await planOf(admin)
+    assert.equal(slot(adminPlan, frueh.id, '2027-01-04').status, 'unstaffed')
+    assert.equal(slot(adminPlan, frueh.id, '2027-01-04').absence.kind, 'vacation')
+    assert.equal(slot(await planOf(ben.token), frueh.id, '2027-01-04').absence.kind, undefined)
+    assert.equal(slot(await planOf(anna.token), frueh.id, '2027-01-04').absence.kind, 'vacation')
+
+    // Vertretung: Vorschlag Cem (Ben hat Spätdienst, Olga ist nicht eingeplant)
+    const candidates = ok(await request('GET', `/v1/teams/${team.id}/plan/cover-candidates?date=2027-01-04`, undefined, admin))
+    assert.deepEqual(candidates.map((c: any) => c.displayName), ['Cem'])
+    const covered = ok(await request('PUT', `/v1/teams/${team.id}/plan/covers`, { shiftId: frueh.id, date: '2027-01-04', userId: cem.id }, admin))
+    assert.equal(slot(covered, frueh.id, '2027-01-04').userId, cem.id)
+    assert.equal(slot(covered, frueh.id, '2027-01-04').reason, 'cover')
+    assert.match(ok(await request('GET', '/v1/me/notifications', undefined, cem.token)).items[0].title, /Neu für dich: Frühdienst/)
+    assert.equal((await request('PUT', `/v1/teams/${team.id}/plan/covers`, { shiftId: spaet.id, date: '2027-01-04', userId: cem.id }, admin)).statusCode, 409)
+    assert.equal((await request('PUT', `/v1/teams/${team.id}/plan/covers`, { shiftId: frueh.id, date: '2027-01-05', userId: anna.id }, admin)).statusCode, 409)
+
+    // Admins erfahren von den übrigen unbesetzten Tagen, jeweils nur einmal
+    assert.equal(await scheduleUnstaffed(db, new Date('2027-01-04T05:00:00+01:00')), 4)
+    assert.equal(await scheduleUnstaffed(db, new Date('2027-01-04T05:10:00+01:00')), 0)
+
+    // Ben meldet Cem krank (Standard: jedes Mitglied darf); Admins bekommen sofort eine Nachricht
+    const sick = ok(await request('POST', '/v1/absences/sick', { userId: cem.id, from: '2027-01-11', to: '2027-01-12' }, ben.token), 201)
+    assert.equal(sick.status, 'approved')
+    assert.match(ok(await request('GET', '/v1/me/notifications', undefined, admin)).items[0].title, /Krankmeldung: Cem/)
+    assert.equal(slot(await planOf(admin, '2027-01-11'), frueh.id, '2027-01-11').userId, anna.id)
+    // Verlängern; Rücknahme nur durch Admins
+    ok(await request('PATCH', `/v1/absences/${sick.id}`, { to: '2027-01-13' }, ben.token))
+    assert.equal((await request('POST', `/v1/absences/${sick.id}/cancel`, undefined, ben.token)).statusCode, 403)
+    assert.equal(ok(await request('POST', `/v1/absences/${sick.id}/cancel`, {}, admin)).status, 'cancelled')
+
+    // Team erlaubt Krankmeldungen nur noch durch Admins
+    ok(await request('PATCH', `/v1/teams/${team.id}`, { sickReportPolicy: 'admins' }, admin))
+    assert.equal((await request('POST', '/v1/absences/sick', { userId: anna.id, from: '2027-02-01', to: '2027-02-01' }, ben.token)).statusCode, 403)
+    assert.equal((await request('POST', '/v1/absences/sick', { from: '2027-02-01', to: '2027-02-01' }, ben.token)).statusCode, 403)
+    const bySelfAdmin = ok(await request('POST', '/v1/absences/sick', { userId: ben.id, from: '2027-02-01', to: '2027-02-02' }, admin), 201)
+    // Ben meldet sich gesund: Krankmeldung, die in der Zukunft beginnt, entfällt
+    assert.equal(ok(await request('POST', `/v1/absences/${bySelfAdmin.id}/end`, {}, ben.token)).status, 'cancelled')
+
+    // Eigene Liste; andere Firma sieht nichts
+    const mine = ok(await request('GET', '/v1/me/absences', undefined, anna.token))
+    assert.equal(mine[0].note, 'Skiurlaub')
+    const other = await company('Andere GmbH', 'otto@andere.de')
+    assert.equal((await request('POST', `/v1/absences/${vacation.id}/cancel`, {}, other.admin)).statusCode, 404)
+    assert.equal((await request('POST', '/v1/absences/sick', { userId: anna.id, from: '2027-02-01', to: '2027-02-01' }, other.admin)).statusCode, 404)
+    // Anna zieht ihren Urlaub zurück
+    assert.equal(ok(await request('POST', `/v1/absences/${vacation.id}/cancel`, {}, anna.token)).status, 'cancelled')
+    assert.equal(slot(await planOf(admin, '2027-01-05'), frueh.id, '2027-01-05').userId, anna.id)
+  })
+
+  test('Schichttausch: Tausch, Übernahme, Abwesenheit, Verlauf', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const ben = await joinTeam(org.id, team.id, admin, 'ben@muster.de', 'Ben')
+    const cem = await joinTeam(org.id, team.id, admin, 'cem@muster.de', 'Cem')
+    const frueh = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Frühdienst', startTime: '06:00', endTime: '14:00', weekdays: 31, validFrom: '2027-01-04', assignment: 'fixed', userId: anna.id,
+    }, admin), 201)
+    const spaet = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Spätdienst', startTime: '14:00', endTime: '22:00', weekdays: 31, validFrom: '2027-01-04', assignment: 'fixed', userId: ben.id,
+    }, admin), 201)
+    const who = async (shiftId: string, date: string) =>
+      ok(await request('GET', `/v1/teams/${team.id}/plan?from=${date}&to=${date}`, undefined, admin)).entries.find((e: any) => e.shiftId === shiftId)
+
+    // A tauscht Mo 4.1. (Früh) mit B gegen Di 5.1. (Spät)
+    const swap = ok(await request('POST', `/v1/teams/${team.id}/swaps`, {
+      toUserId: ben.id, give: [{ shiftId: frueh.id, date: '2027-01-04' }], take: [{ shiftId: spaet.id, date: '2027-01-05' }], message: 'Arzttermin',
+    }, anna.token), 201)
+    assert.equal(swap.status, 'open')
+    assert.match(ok(await request('GET', '/v1/me/notifications', undefined, ben.token)).items[0].title, /Tauschanfrage von Anna/)
+    // Derselbe Einsatz nicht zweimal offen; fremde Einsätze kann man nicht abgeben
+    assert.equal((await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: cem.id, give: [{ shiftId: frueh.id, date: '2027-01-04' }] }, anna.token)).statusCode, 409)
+    assert.equal((await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: cem.id, give: [{ shiftId: spaet.id, date: '2027-01-08' }] }, anna.token)).statusCode, 409)
+    // Nur Ben darf annehmen
+    assert.equal((await request('POST', `/v1/swaps/${swap.id}/accept`, {}, cem.token)).statusCode, 403)
+    assert.equal(ok(await request('POST', `/v1/swaps/${swap.id}/accept`, {}, ben.token)).status, 'accepted')
+    assert.equal((await who(frueh.id, '2027-01-04')).userId, ben.id)
+    assert.equal((await who(frueh.id, '2027-01-04')).reason, 'swap')
+    assert.equal((await who(spaet.id, '2027-01-05')).userId, anna.id)
+    assert.match(ok(await request('GET', '/v1/me/notifications', undefined, anna.token)).items[0].title, /Ben hat den Tausch angenommen/)
+    assert.equal((await request('POST', `/v1/swaps/${swap.id}/accept`, {}, ben.token)).statusCode, 409)
+
+    // Übernahme ohne Gegenleistung: Cem lehnt ab
+    const give = ok(await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: cem.id, give: [{ shiftId: frueh.id, date: '2027-01-06' }] }, anna.token), 201)
+    assert.equal(ok(await request('POST', `/v1/swaps/${give.id}/decline`, {}, cem.token)).status, 'declined')
+    assert.equal((await who(frueh.id, '2027-01-06')).userId, anna.id)
+    // Zurückziehen nur durch Anna
+    const again = ok(await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: cem.id, give: [{ shiftId: frueh.id, date: '2027-01-06' }] }, anna.token), 201)
+    assert.equal((await request('POST', `/v1/swaps/${again.id}/withdraw`, {}, cem.token)).statusCode, 403)
+    assert.equal(ok(await request('POST', `/v1/swaps/${again.id}/withdraw`, {}, anna.token)).status, 'withdrawn')
+
+    // B ist am 7.1. im Urlaub: Tausch wird gar nicht angeboten
+    const vac = ok(await request('POST', '/v1/me/absences', { kind: 'vacation', from: '2027-01-07', to: '2027-01-07' }, ben.token), 201)
+    ok(await request('POST', `/v1/absences/${vac.id}/decision`, { teamId: team.id, approve: true }, admin))
+    assert.equal((await request('POST', `/v1/teams/${team.id}/swaps`, { toUserId: ben.id, give: [{ shiftId: frueh.id, date: '2027-01-07' }] }, anna.token)).statusCode, 409)
+    const candidates = ok(await request('GET', `/v1/teams/${team.id}/swap-candidates?date=2027-01-07`, undefined, anna.token))
+    assert.deepEqual(candidates.map((c: any) => c.displayName), ['Cem'])
+
+    // B ist nach dem Tausch am 4.1. eingeteilt und meldet sich krank: Einsatz fällt aus
+    ok(await request('POST', '/v1/absences/sick', { from: '2027-01-04', to: '2027-01-04' }, ben.token), 201)
+    const sickDay = await who(frueh.id, '2027-01-04')
+    assert.equal(sickDay.status, 'dropped')
+    assert.equal(sickDay.plannedUserId, ben.id)
+
+    // Verlauf: Admin sieht alles, Cem nur seine Anfragen
+    assert.equal(ok(await request('GET', `/v1/teams/${team.id}/swaps`, undefined, admin)).length, 3)
+    assert.equal(ok(await request('GET', `/v1/teams/${team.id}/swaps`, undefined, cem.token)).length, 2)
+    const mine = ok(await request('GET', '/v1/me/swaps', undefined, ben.token))
+    assert.equal(mine[0].items.length, 2)
+    assert.equal(mine[0].message, 'Arzttermin')
   })
 
   test('Eigene freie Tage und Feiertage des Teams', async () => {

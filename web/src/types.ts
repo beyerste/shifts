@@ -183,3 +183,37 @@ export type NotificationSettings = {
   events: NotificationEvent[]
   leadOptions: number[]
 }
+
+export type AbsenceKind = 'vacation' | 'sick'
+export type AbsenceStatus = 'requested' | 'approved' | 'rejected' | 'cancelled'
+export type Approval = { teamId: string; teamName: string; status: 'pending' | 'approved' | 'rejected'; decidedBy: string | null }
+export type Absence = {
+  id: string
+  userId: string
+  displayName: string
+  kind: AbsenceKind
+  from: string
+  to: string
+  status: AbsenceStatus
+  note: string | null
+  createdAt: string
+  approvals: Approval[]
+}
+export type AbsenceImpact = { teamId: string; teamName: string; days: number; criticalShifts: { shiftId: string; shiftName: string; date: string }[] }
+export type TeamAbsence = Absence & { impact: AbsenceImpact }
+export type CoverCandidate = { userId: string; displayName: string }
+
+export type SwapStatus = 'open' | 'accepted' | 'declined' | 'withdrawn' | 'expired'
+export type SwapItem = { shiftId: string; date: string; direction: 'give' | 'take'; shiftName: string }
+export type Swap = {
+  id: string
+  teamId: string
+  teamName: string
+  from: { userId: string; displayName: string }
+  to: { userId: string; displayName: string }
+  status: SwapStatus
+  message: string | null
+  createdAt: string
+  answeredAt: string | null
+  items: SwapItem[]
+}

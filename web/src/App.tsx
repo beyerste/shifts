@@ -15,6 +15,7 @@ import { CompanyPage } from './pages/Company'
 import { SystemPage } from './pages/System'
 import { AccountPage } from './pages/Account'
 import { NotificationsPage, useUnread } from './pages/Notifications'
+import { AbsencesPage } from './pages/Absences'
 
 /** Seiten ohne Anmeldung */
 const PUBLIC: { pattern: string; render: (p: Record<string, string>) => ReactNode }[] = [
@@ -33,6 +34,7 @@ const PRIVATE: { pattern: string; render: (p: Record<string, string>) => ReactNo
   { pattern: '/system', render: () => <SystemPage /> },
   { pattern: '/konto', render: () => <AccountPage /> },
   { pattern: '/benachrichtigungen', render: () => <NotificationsPage /> },
+  { pattern: '/abwesenheiten', render: () => <AbsencesPage /> },
 ]
 
 function find(routes: typeof PUBLIC, path: string) {
@@ -111,6 +113,7 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
         <nav className="main-nav">
           {org ? nav('/', t('nav.myShifts')) : null}
+          {org ? nav('/abwesenheiten', t('nav.absences')) : null}
           {me.teams.map((team) => (
             <Link key={team.id} href={`/teams/${team.id}`} className={path.startsWith(`/teams/${team.id}`) ? 'active' : undefined}>
               <span className="dot" style={{ background: team.color }} aria-hidden="true" />

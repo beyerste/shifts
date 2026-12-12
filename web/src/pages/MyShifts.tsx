@@ -6,6 +6,7 @@ import { localized, useI18n } from '../i18n'
 import { Link } from '../router'
 import { useApp } from '../state'
 import type { MyEntry, MyPlan } from '../types'
+import { SwapDialog, SwapInbox } from './Swaps'
 
 const SPAN = 28
 
@@ -16,6 +17,8 @@ export function MyShiftsPage() {
   const [from, setFrom] = useState(todayIso())
   const to = addDays(from, SPAN - 1)
   const plan = useLoad(() => get<MyPlan>(`/v1/me/plan?from=${from}&to=${to}`), [from])
+  const [swapping, setSwapping] = useState<MyEntry>()
+  const [inbox, setInbox] = useState(0)
 
   const userId = me!.user.id
   const byDate = new Map<string, MyEntry[]>()
@@ -55,6 +58,7 @@ export function MyShiftsPage() {
         {plan.data ? ` · ${t('my.total', { hours: hours(total) })}` : null}
       </p>
       {me!.teams.length === 0 ? <p className="notice">{t('my.noTeams')}</p> : null}
+      <SwapInbox key={inbox} onChanged={plan.reload} />
       <ErrorMessage error={plan.error} />
       {plan.loading && !plan.data ? <Loading /> : null}
       {plan.data ? (
@@ -88,6 +92,11 @@ export function MyShiftsPage() {
                           {e.teamName}
                         </Link>
                         {!mine ? <span className="muted small">{t('my.notYou')}</span> : null}
+                        {mine && e.date >= todayIso() ? (
+                          <button type="button" className="link small push-right" onClick={() => setSwapping(e)}>
+                            {t('swap.action')}
+                          </button>
+                        ) : null}
                       </li>
                     )
                   })}
@@ -98,6 +107,18 @@ export function MyShiftsPage() {
         </ol>
       ) : null}
       {plan.data && plan.data.entries.length === 0 ? <p className="muted">{t('my.empty')}</p> : null}
+      {swapping ? (
+        <SwapDialog
+          entry={swapping}
+          mine={(plan.data?.entries ?? []).filter((e) => e.userId === userId)}
+          onClose={() => setSwapping(undefined)}
+          onSaved={() => {
+            setSwapping(undefined)
+            plan.reload()
+            setInbox((n) => n + 1)
+          }}
+        />
+      ) : null}
     </section>
   )
 }
