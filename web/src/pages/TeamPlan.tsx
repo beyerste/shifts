@@ -5,17 +5,19 @@ import { addDays, addMonths, days, formatDate, mondayOf, monthEnd, monthStart, t
 import { localized, useI18n } from '../i18n'
 import { Link } from '../router'
 import { useApp } from '../state'
+import { DayTimeline } from './DayTimeline'
 import type { Entry, Member, Team, TeamPlan } from '../types'
 
-type View = 'week' | 'month'
+type View = 'day' | 'week' | 'month'
 
 export function TeamPlanPage({ teamId }: { teamId: string }) {
   const { t, locale } = useI18n()
   const { me } = useApp()
   const [view, setView] = useState<View>('week')
   const [anchor, setAnchor] = useState(todayIso())
-  const from = view === 'week' ? mondayOf(anchor) : monthStart(anchor)
-  const to = view === 'week' ? addDays(from, 6) : monthEnd(anchor)
+  // Tagesansicht lädt den Vortag mit, damit Nachtdienste von gestern sichtbar sind
+  const from = view === 'day' ? addDays(anchor, -1) : view === 'week' ? mondayOf(anchor) : monthStart(anchor)
+  const to = view === 'day' ? anchor : view === 'week' ? addDays(from, 6) : monthEnd(anchor)
   const team = useLoad(() => get<Team>(`/v1/teams/${teamId}`), [teamId])
   const members = useLoad(() => get<Member[]>(`/v1/teams/${teamId}/members`), [teamId])
   const plan = useLoad(() => get<TeamPlan>(`/v1/teams/${teamId}/plan?from=${from}&to=${to}`), [teamId, from, to])
@@ -24,7 +26,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
   if (team.error) return <ErrorMessage error={team.error} />
   if (!team.data) return <Loading />
   const admin = !!team.data.admin
-  const step = (dir: number) => setAnchor(view === 'week' ? addDays(anchor, 7 * dir) : addMonths(anchor, dir))
+  const step = (dir: number) => setAnchor(view === 'day' ? addDays(anchor, dir) : view === 'week' ? addDays(anchor, 7 * dir) : addMonths(anchor, dir))
   const names = new Map((plan.data?.people ?? []).map((p) => [p.id, p.displayName]))
   const colors = new Map((plan.data?.people ?? []).map((p) => [p.id, p.color]))
   for (const m of members.data ?? []) {
@@ -38,7 +40,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
   for (const e of plan.data?.entries ?? []) cell.set(`${e.shiftId}|${e.date}`, e)
   // Nur Schichten zeigen, die im Zeitraum vorkommen
   const shifts = (plan.data?.shifts ?? []).filter((s) => range.some((d) => cell.has(`${s.id}|${d}`)))
-  const openCritical = (plan.data?.entries ?? []).filter((e) => e.critical && (e.status === 'dropped' || e.status === 'unstaffed' || e.status === 'open'))
+  const openCritical = (plan.data?.entries ?? []).filter((e) => (view !== 'day' || e.date === anchor) && e.critical && (e.status === 'dropped' || e.status === 'unstaffed' || e.status === 'open'))
 
   return (
     <section>
@@ -54,7 +56,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
         ) : null}
       </div>
       <div className="toolbar">
-        <Tabs<View> tabs={[{ key: 'week', label: t('plan.week') }, { key: 'month', label: t('plan.month') }]} value={view} onChange={setView} />
+        <Tabs<View> tabs={[{ key: 'day', label: t('plan.day') }, { key: 'week', label: t('plan.week') }, { key: 'month', label: t('plan.month') }]} value={view} onChange={setView} />
         <button type="button" className="secondary" onClick={() => step(-1)} aria-label={t('common.previous')}>
           ‹
         </button>
@@ -71,8 +73,26 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
       ) : null}
       <ErrorMessage error={plan.error} />
       {!plan.data ? <Loading /> : null}
-      {plan.data && shifts.length === 0 ? <p className="muted">{t('plan.empty')}</p> : null}
-      {plan.data && shifts.length ? (
+      {plan.data && view === 'day' ? (
+        <>
+          <h2 className="day-title">
+            {formatDate(anchor, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            {holidays.has(anchor) ? <span className="badge">{holidays.get(anchor)}</span> : null}
+          </h2>
+          <DayTimeline
+            day={anchor}
+            plan={plan.data}
+            timezone={me!.organization?.timezone ?? 'Europe/Berlin'}
+            names={names}
+            colors={colors}
+            meId={me!.user.id}
+            admin={admin}
+            onEdit={setEditing}
+          />
+        </>
+      ) : null}
+      {plan.data && view !== 'day' && shifts.length === 0 ? <p className="muted">{t('plan.empty')}</p> : null}
+      {plan.data && view !== 'day' && shifts.length ? (
         <div className="grid-wrap">
           <table className={`plan-grid ${view}`}>
             <thead>

@@ -164,3 +164,32 @@ dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 .logo-box.dark { background: #1b1f24; color: #fff; }
 .logo-box.dark .muted { color: #c2c8ce; }
 .logo-box img { max-height: 64px; max-width: 220px; object-fit: contain; align-self: flex-start; }
+
+/* Tagesansicht: Zeitstrahl */
+.timeline { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; overflow-x: auto; }
+.timeline-row { display: grid; align-items: stretch; grid-template-columns: 11rem minmax(36rem, 1fr); min-height: 2.6rem; border-bottom: 1px solid var(--border); }
+.timeline-row:last-of-type { border-bottom: none; }
+.timeline-head { min-height: 1.8rem; font-size: 0.8rem; color: var(--muted); }
+.timeline-label { display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 0.5rem; }
+.timeline-label .dot { margin-right: 0.35rem; }
+.timeline-label .badge { margin-left: 0.35rem; }
+.timeline-track { position: relative; height: 100%; min-height: inherit;
+  background-image: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px calc(100% / 24)); }
+.timeline-head .timeline-track { background-image: none; }
+.timeline-hour { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.timeline-hour.first { transform: translate(0, -50%); }
+.timeline-hour.last { transform: translate(-100%, -50%); }
+.timeline-bar { position: absolute; top: 0.3rem; bottom: 0.3rem; display: flex; align-items: center; gap: 0.35rem; overflow: hidden; white-space: nowrap;
+  padding: 0 0.5rem; border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: 0.85rem; text-align: left; justify-content: flex-start; }
+button.timeline-bar { cursor: pointer; }
+.timeline-bar.from-before { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-style: dashed; }
+.timeline-bar.to-after { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 2px dashed var(--muted); }
+.timeline-bar.mine strong { font-weight: 800; }
+.timeline-bar.changed { box-shadow: inset 0 -3px 0 #c98a00; }
+.timeline-bar.dropped, .timeline-bar.open, .timeline-bar.unstaffed { color: var(--muted); font-style: italic; }
+.timeline-bar.alert { background: #fde7e5; border-left-color: var(--danger); color: var(--danger); font-style: normal; }
+.timeline-bar.active { outline: 2px solid var(--danger); outline-offset: 1px; }
+/* Linie „jetzt“: in jeder Zeile ein Stück, zusammen eine durchgehende Linie */
+.timeline-now { position: absolute; top: -1px; bottom: -1px; width: 0; border-left: 2px solid var(--danger); z-index: 2; pointer-events: none; transform: translateX(-1px); }
+.timeline-now-label { position: absolute; top: 50%; transform: translate(-50%, -50%); background: var(--danger); color: #fff; border-radius: 4px; padding: 0 0.3rem; font-weight: 600; z-index: 1; }
+.day-title { display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; margin: 0.5rem 0; }
