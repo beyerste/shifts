@@ -226,6 +226,17 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const after = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-11&to=2027-01-13`, undefined, admin))
     assert.deepEqual(after.entries.map((e: any) => e.userId), [clara.id, dirk.id, anna.id])
 
+    // Wöchentliche Bereitschaft mit Wechsel am Mittwoch
+    const weekly = ok(await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'Bereitschaft', unit: 'week', changeWeekday: 2, startDate: '2027-01-04', userIds: [anna.id, ben.id] }, admin), 201)
+    assert.equal(weekly.changeWeekday, 2)
+    ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Bereitschaft', startTime: '16:00', endTime: '08:00', weekdays: 127, validFrom: '2027-01-04', assignment: 'rotation', rotationGroupId: weekly.id,
+    }, admin), 201)
+    const week = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-05&to=2027-01-06`, undefined, admin))
+    const standby = week.entries.filter((e: any) => e.shiftId !== frueh.id)
+    assert.deepEqual(standby.map((e: any) => e.userId), [anna.id, ben.id])
+    assert.equal((await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'X', unit: 'week', changeWeekday: 7, startDate: '2027-01-04', userIds: [anna.id] }, admin)).statusCode, 400)
+
     // Zu langer Zeitraum
     assert.equal((await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-01&to=2028-12-31`, undefined, admin)).statusCode, 400)
   })

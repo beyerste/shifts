@@ -112,6 +112,30 @@ describe('2. Rotation', () => {
     assert.equal(r['2027-01-18'], A)
     assert.equal(r['2027-01-24'], A)
   })
+  test('wöchentlich mit Wechsel am Mittwoch', () => {
+    const rules = team({
+      groups: [{ id: 'abc', unit: 'week', length: 1, changeWeekday: 2, segments: [{ validFrom: '2027-01-06', userIds: [A, B] }] }],
+      shifts: [shift({ id: 'bereitschaft', weekdays: MO_SO, validFrom: '2027-01-06' })],
+    })
+    const r = who(rules, 'bereitschaft', '2027-01-06', '2027-01-26')
+    assert.equal(r['2027-01-06'], A)
+    assert.equal(r['2027-01-12'], A)
+    assert.equal(r['2027-01-13'], B)
+    assert.equal(r['2027-01-19'], B)
+    assert.equal(r['2027-01-20'], A)
+  })
+  test('Wechsel am Mittwoch, Start am Montag: erste Woche ist kurz', () => {
+    const rules = team({
+      groups: [{ id: 'abc', unit: 'week', length: 1, changeWeekday: 2, segments: [{ validFrom: '2027-01-04', userIds: [A, B] }] }],
+      shifts: [shift({ id: 'bereitschaft', weekdays: MO_SO })],
+    })
+    const r = who(rules, 'bereitschaft', '2027-01-04', '2027-01-20')
+    assert.equal(r['2027-01-04'], A)
+    assert.equal(r['2027-01-05'], A)
+    assert.equal(r['2027-01-06'], B)
+    assert.equal(r['2027-01-12'], B)
+    assert.equal(r['2027-01-13'], A)
+  })
   test('alle 2 Wochen', () => {
     const rules = team({
       groups: [{ id: 'abc', unit: 'week', length: 2, segments: [{ validFrom: '2027-01-04', userIds: [A, B] }] }],

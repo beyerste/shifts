@@ -89,6 +89,8 @@ export type RotationGroup = {
   name: string
   unit: 'day' | 'week' | 'holiday'
   length: number
+  /** nur wöchentlich: 0 = Montag … 6 = Sonntag */
+  changeWeekday: number
   startDate: string
   segments: { validFrom: string; userIds: string[] }[]
 }
