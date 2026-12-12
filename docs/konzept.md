@@ -278,7 +278,7 @@ Wie bei Pfadra:
 | Datenbank | PostgreSQL |
 | Gemeinsam | `shared/api/openapi.yaml` (OpenAPI 3.1), `shared/design/` (Design-Tokens), `shared/localization/` |
 | Webserver | Caddy (nur HTTP, HTTPS macht der vorgeschaltete Proxy) |
-| Push | APNs (iOS) direkt; Android über Firebase Cloud Messaging (siehe offene Fragen) |
+| Push | APNs (iOS) direkt; Android über Firebase Cloud Messaging. Push-Nachrichten enthalten nur kurze Texte ohne Gesundheitsdaten (z. B. „Planänderung im Team X“). |
 
 **Branding und Design-Tokens:** Die Grundfarben kommen wie bei Pfadra aus `shared/design/`. Die Firmenfarben überschreiben zur Laufzeit nur Primär- und Akzentfarbe (Web: CSS-Variablen, Apps: Theme). Alles andere (Abstände, Schrift, Status-Farben wie „unbesetzt“) bleibt fest, damit der Plan überall gleich lesbar ist.
 
@@ -335,6 +335,5 @@ Weil die Software anderen Firmen angeboten wird, gilt die DSGVO von Anfang an:
 ## Offene Fragen
 
 1. **Aufgaben abhaken:** Sollen Aufgaben als erledigt markiert werden können, oder reicht die Anzeige?
-2. **Push auf Android:** Firebase Cloud Messaging ist der übliche Weg, schickt aber Daten über Google. Ist das in Ordnung, oder lieber nur E-Mail plus App-interne Hinweise?
-3. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
-4. **Sprachen:** Nur Deutsch, oder von Anfang an Deutsch und Englisch?
+2. **Selbstregistrierung von Firmen:** Legt nur der System-Admin Firmen an (so ist es jetzt geplant), oder sollen sich Firmen später selbst registrieren können (mit Testphase, Bezahlung)?
+3. **Sprachen:** Nur Deutsch, oder von Anfang an Deutsch und Englisch?
