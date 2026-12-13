@@ -77,12 +77,22 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
           ) : null}
         </div>
       </div>
-      {rows.map(({ shift, entries }) => (
+      {rows.map(({ shift, entries }) => {
+        // Zeiten der Schicht an diesem Tag (können je Wochentag abweichen)
+        const own = entries.find((e) => e.date === day) ?? entries[0]!
+        return (
         <div key={shift.id} className="timeline-row" role="row">
           <div className="timeline-label" role="rowheader">
             <span className="dot" style={{ background: shift.color }} aria-hidden="true" />
-            {shift.name}
-            {shift.critical ? <span className="badge critical small">!</span> : null}
+            <span className="timeline-name">
+              <span>
+                {shift.name}
+                {shift.critical ? <span className="badge critical small">!</span> : null}
+              </span>
+              <span className="muted small">
+                {timeOf(own.start)}–{timeOf(own.end)}
+              </span>
+            </span>
           </div>
           <div className="timeline-track" role="cell">
             {showNow ? <span className="timeline-now" style={{ left: pct(now.minutes) }} aria-hidden="true" /> : null}
@@ -109,8 +119,7 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
               }
               const text = (
                 <>
-                  <strong>{label}</strong>
-                  <span className="small">{timeOf(e.start)}–{timeOf(e.end)}</span>
+                  <strong>{label}</strong> <span className="small">{timeOf(e.start)}–{timeOf(e.end)}</span>
                 </>
               )
               const title = `${shift.name}: ${label}, ${timeOf(e.start)}–${timeOf(e.end)}${e.reason ? ` · ${t(`plan.reason.${e.reason}`)}` : ''}`
@@ -126,7 +135,8 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
             })}
           </div>
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
