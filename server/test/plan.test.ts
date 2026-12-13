@@ -107,6 +107,11 @@ describe('2. Rotation', () => {
     const rules = team({ shifts: [shift({ id: 'frueh' }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', rotationOffset: 1 })] })
     assert.deepEqual(who(rules, 'spaet', '2027-01-04', '2027-01-06'), { '2027-01-04': C, '2027-01-05': A, '2027-01-06': B })
   })
+  test('Versatz aus der Reihenfolge der Schichten, nicht aus der Anfangszeit', () => {
+    const rules = team({ shifts: [shift({ id: 'frueh', sort: 1 }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', sort: 0 })] })
+    assert.deepEqual(who(rules, 'spaet', '2027-01-04', '2027-01-06'), { '2027-01-04': A, '2027-01-05': B, '2027-01-06': C })
+    assert.deepEqual(who(rules, 'frueh', '2027-01-04', '2027-01-06'), { '2027-01-04': C, '2027-01-05': A, '2027-01-06': B })
+  })
   test('wöchentlich ab Mittwoch: Woche beginnt am Montag', () => {
     const rules = team({
       groups: [{ id: 'abc', unit: 'week', length: 1, segments: [{ validFrom: '2027-01-06', userIds: [A, B] }] }],

@@ -23,6 +23,8 @@ export function ShiftsTab({ team, members }: { team: Team; members: Member[] }) 
   const shifts = useLoad(() => get<Shift[]>(`/v1/teams/${team.id}/shifts`), [team.id])
   const groups = useLoad(() => get<RotationGroup[]>(`/v1/teams/${team.id}/rotation-groups`), [team.id])
   const [editing, setEditing] = useState<{ shift?: Shift; draft: Draft }>()
+  const [dragId, setDragId] = useState<string>()
+  const [overId, setOverId] = useState<string>()
   const action = useAction()
   const names = weekdayNames(locale)
   const memberName = (id: string | null) => members.find((m) => m.userId === id)?.displayName ?? '?'
@@ -31,6 +33,23 @@ export function ShiftsTab({ team, members }: { team: Team; members: Member[] }) 
   const regular = shifts.data.filter((s) => s.kind === 'regular')
   const holiday = shifts.data.filter((s) => s.kind === 'holiday')
   const usesHolidayShifts = team.holidayMode === 'holiday_shifts' || team.holidayMode === 'per_shift'
+
+  /** Schicht `id` vor `beforeId` einsortieren (oder ans Ende) und die Reihenfolge speichern */
+  const reorder = (items: Shift[], id: string, beforeId: string | null) => {
+    const moved = items.find((s) => s.id === id)
+    if (!moved || id === beforeId) return
+    const rest = items.filter((s) => s.id !== id)
+    const at = beforeId ? rest.findIndex((s) => s.id === beforeId) : rest.length
+    rest.splice(at < 0 ? rest.length : at, 0, moved)
+    const others = shifts.data!.filter((s) => s.kind !== moved.kind)
+    const all = moved.kind === 'regular' ? [...rest, ...others] : [...others, ...rest]
+    void action.run(async () => {
+      shifts.setData(all)
+      shifts.setData(await put<Shift[]>(`/v1/teams/${team.id}/shifts/order`, { shiftIds: all.map((s) => s.id) }))
+    })
+  }
+  /** Platz einer Schicht in ihrer Rotation (1 = Versatz 0) */
+  const rotationPlace = (s: Shift) => regular.filter((x) => x.assignment === 'rotation' && x.rotationGroupId === s.rotationGroupId).findIndex((x) => x.id === s.id) + 1
 
   const end = (s: Shift) => {
     const from = todayIso()
@@ -46,7 +65,10 @@ export function ShiftsTab({ team, members }: { team: Team; members: Member[] }) 
       case 'fixed':
         return memberName(s.userId)
       case 'rotation':
-        return t('shift.byRotation', { name: groups.data!.find((g) => g.id === s.rotationGroupId)?.name ?? '?' })
+        return (
+          t('shift.byRotation', { name: groups.data!.find((g) => g.id === s.rotationGroupId)?.name ?? '?' }) +
+          (s.kind === 'regular' && rotationPlace(s) > 0 ? ` · ${t('shift.rotationPlace', { n: rotationPlace(s) })}` : '')
+        )
       case 'shift':
         return t('shift.bySource', { name: shifts.data!.find((x) => x.id === s.sourceShiftId)?.name ?? t('shift.ended') })
       default:
@@ -56,8 +78,39 @@ export function ShiftsTab({ team, members }: { team: Team; members: Member[] }) 
 
   const list = (items: Shift[]) => (
     <ul className="plain cards">
-      {items.map((s) => (
-        <li key={s.id} className="card row">
+      {items.map((s, i) => (
+        <li
+          key={s.id}
+          className={`card row${dragId === s.id ? ' dragging' : ''}${overId === s.id && dragId !== s.id ? ' drop-target' : ''}`}
+          draggable
+          onDragStart={(e) => {
+            setDragId(s.id)
+            e.dataTransfer.effectAllowed = 'move'
+            e.dataTransfer.setData('text/plain', s.id)
+          }}
+          onDragOver={(e) => {
+            if (!dragId || !items.some((x) => x.id === dragId)) return
+            e.preventDefault()
+            setOverId(s.id)
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            if (dragId) {
+              const from = items.findIndex((x) => x.id === dragId)
+              // Nach unten gezogen: hinter das Ziel, nach oben: davor
+              reorder(items, dragId, from < i ? (items[i + 1]?.id ?? null) : s.id)
+            }
+            setDragId(undefined)
+            setOverId(undefined)
+          }}
+          onDragEnd={() => {
+            setDragId(undefined)
+            setOverId(undefined)
+          }}
+        >
+          <span className="drag-handle" aria-hidden="true" title={t('shift.dragHint')}>
+            ⠿
+          </span>
           <Swatch color={s.color} />
           <div className="grow">
             <strong>{s.name}</strong> {s.critical ? <span className="badge critical">{t('shift.critical')}</span> : null}
@@ -73,6 +126,12 @@ export function ShiftsTab({ team, members }: { team: Team; members: Member[] }) 
               {s.validTo ? ` · ${t('shift.until', { date: formatDate(s.validTo, locale) })}` : ''}
             </div>
           </div>
+          <button type="button" className="icon" aria-label={t('common.up')} disabled={i === 0} onClick={() => reorder(items, s.id, items[i - 1]!.id)}>
+            ↑
+          </button>
+          <button type="button" className="icon" aria-label={t('common.down')} disabled={i === items.length - 1} onClick={() => reorder(items, s.id, items[i + 2]?.id ?? null)}>
+            ↓
+          </button>
           <button type="button" className="link" onClick={() => setEditing({ shift: s, draft: toDraft(s) })}>
             {t('common.edit')}
           </button>
@@ -93,6 +152,7 @@ export function ShiftsTab({ team, members }: { team: Team; members: Member[] }) 
           {t('shift.add')}
         </button>
       </div>
+      {regular.length > 1 ? <p className="muted small">{t('shift.orderHint')}</p> : null}
       {regular.length ? list(regular) : <p className="muted">{t('shift.none')}</p>}
       {usesHolidayShifts ? (
         <>
@@ -266,7 +326,7 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
             ) : null}
             {d.assignment === 'rotation' ? (
               <div className="inline">
-                <Field label={t('rotation.group')} hint={props.groups.length ? undefined : t('rotation.noneYet')}>
+                <Field label={t('rotation.group')} hint={props.groups.length ? t('shift.rotationOrderHint') : t('rotation.noneYet')}>
                   <select required value={d.rotationGroupId ?? ''} onChange={(e) => set('rotationGroupId', e.target.value || null)}>
                     <option value="">{t('common.choose')}</option>
                     {props.groups.map((g) => (
@@ -275,9 +335,6 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
                       </option>
                     ))}
                   </select>
-                </Field>
-                <Field label={t('rotation.offset')} hint={t('rotation.offsetHint')}>
-                  <input type="number" min={0} max={100} value={d.rotationOffset} onChange={(e) => set('rotationOffset', Number(e.target.value))} />
                 </Field>
               </div>
             ) : null}

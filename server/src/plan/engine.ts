@@ -43,6 +43,7 @@ export type Shift = {
   userId: string | null
   rotationGroupId: string | null
   sourceShiftId: string | null
+  /** Veraltet: der Versatz ergibt sich aus der Reihenfolge der Schichten (sort) */
   rotationOffset: number
   sort?: number
 }
@@ -135,6 +136,15 @@ export function createPlanner(rules: TeamRules) {
   const groupsById = new Map(rules.groups.map((g) => [g.id, { ...g, segments: [...g.segments].sort((a, b) => a.validFrom.localeCompare(b.validFrom)) }]))
   const holidayYears = new Map<number, Map<IsoDate, Holiday>>()
   const startPosMemo = new Map<string, number>()
+
+  /** Reihenfolge der Schichten: manuelle Sortierung, bei Gleichstand Anfangszeit und Name */
+  const byOrder = (a: Shift, b: Shift) => (a.sort ?? 0) - (b.sort ?? 0) || a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name, 'de')
+  /** Versatz einer Schicht: ihre Stelle unter den Schichten derselben Rotation, die an diesem Tag gelten */
+  const rotationOffsetOf = (shift: Shift, date: IsoDate): number =>
+    rules.shifts
+      .filter((s) => s.kind === 'regular' && s.assignment === 'rotation' && s.rotationGroupId === shift.rotationGroupId && s.validFrom <= date && (!s.validTo || s.validTo >= date))
+      .sort(byOrder)
+      .findIndex((s) => s.id === shift.id)
 
   const holidaysOfYear = (y: number) => {
     let m = holidayYears.get(y)
@@ -244,7 +254,8 @@ export function createPlanner(rules: TeamRules) {
         return shift.userId
       case 'rotation': {
         const group = shift.rotationGroupId ? groupsById.get(shift.rotationGroupId) : undefined
-        return group ? rotationAssignee(group, shift, shift.rotationOffset, date) : null
+        // Feiertagsschichten mit eigener Rotation zählen nicht zur Schichtfolge
+        return group ? rotationAssignee(group, shift, shift.kind === 'regular' ? Math.max(0, rotationOffsetOf(shift, date)) : 0, date) : null
       }
       case 'shift': {
         // Wer die angegebene Schicht an diesem Tag ohne Feiertag gehabt hätte

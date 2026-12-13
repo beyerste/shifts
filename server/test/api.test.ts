@@ -228,6 +228,18 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const after = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-11&to=2027-01-13`, undefined, admin))
     assert.deepEqual(after.entries.map((e: any) => e.userId), [clara.id, dirk.id, anna.id])
 
+    // Reihenfolge der Schichten: Spätdienst vor Frühdienst
+    const spaet = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Spätdienst', startTime: '14:00', endTime: '22:00', weekdays: 31, validFrom: '2027-01-04', assignment: 'rotation', rotationGroupId: group.id,
+    }, admin), 201)
+    const spaetPlan = async () => ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-12&to=2027-01-12`, undefined, admin)).entries.find((e: any) => e.shiftId === spaet.id).userId
+    assert.equal(await spaetPlan(), clara.id)
+    const ordered = ok(await request('PUT', `/v1/teams/${team.id}/shifts/order`, { shiftIds: [spaet.id, frueh.id] }, admin))
+    assert.deepEqual(ordered.filter((s: any) => s.kind === 'regular').map((s: any) => s.name), ['Spätdienst', 'Frühdienst'])
+    assert.equal(await spaetPlan(), dirk.id)
+    assert.equal((await request('PUT', `/v1/teams/${team.id}/shifts/order`, { shiftIds: [spaet.id] }, ben.token)).statusCode, 403)
+    assert.equal((await request('DELETE', `/v1/shifts/${spaet.id}`, undefined, admin)).statusCode, 204)
+
     // Richtung umkehren: gilt für den ganzen Plan der Gruppe
     const backward = ok(await request('PATCH', `/v1/rotation-groups/${group.id}`, { direction: 'backward' }, admin))
     assert.equal(backward.direction, 'backward')
@@ -259,8 +271,8 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const twice = { dayTimes: [{ weekday: 4, startTime: '06:00', endTime: '12:00' }, { weekday: 4, startTime: '07:00', endTime: '12:00' }] }
     assert.equal((await request('PATCH', `/v1/shifts/${frueh.id}`, twice, admin)).statusCode, 400)
     ok(await request('PATCH', `/v1/shifts/${frueh.id}`, { dayTimes: [] }, admin))
-    // Schichten im Plan nach Anfangszeit
-    assert.deepEqual(week.shifts.map((x: any) => x.startTime), ['06:00', '09:00', '16:00'])
+    // Schichten im Plan in der festgelegten Reihenfolge (Frühdienst steht seit dem Umsortieren auf Platz 2), sonst nach Anfangszeit
+    assert.deepEqual(week.shifts.map((x: any) => x.startTime), ['09:00', '16:00', '06:00'])
     const standby = week.entries.filter((e: any) => e.shiftId !== frueh.id)
     assert.deepEqual(standby.map((e: any) => e.userId), [anna.id, ben.id])
     assert.equal((await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'X', unit: 'week', changeWeekday: 7, startDate: '2027-01-04', userIds: [anna.id] }, admin)).statusCode, 400)

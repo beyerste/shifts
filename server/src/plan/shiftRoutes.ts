@@ -178,6 +178,22 @@ export async function shiftRoutes(app: FastifyInstance): Promise<void> {
     return reply.code(201).send(toShift(row))
   })
 
+  /** Reihenfolge der Schichten festlegen; sie bestimmt auch den Versatz in Rotationen */
+  app.put<{ Params: { id: string } }>('/v1/teams/:id/shifts/order', async (request) => {
+    const actor = await app.actor(request)
+    const { team } = await teamAccess(db, actor, v.idParam(request.params.id), 'admin')
+    const input = v.body(request.body)
+    const ids = input.shiftIds
+    if (!Array.isArray(ids) || ids.length > 500 || ids.some((id) => typeof id !== 'string')) throw problems.invalidInput('Feld "shiftIds" muss eine Liste von IDs sein.')
+    const list = (ids as string[]).map((id) => v.idParam(id))
+    const known = (await db.query<{ id: string }>('SELECT id FROM shifts WHERE team_id = $1 AND id = ANY ($2::uuid[])', [team.id, list])).rows.length
+    if (known !== new Set(list).size) throw problems.invalidInput('Unbekannte Schicht in der Liste.')
+    await db.query('UPDATE shifts SET sort = o.i, updated_at = now() FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, i) WHERE shifts.id = o.id', [list])
+    await audit(db, { organizationId: team.organization_id, actorId: actor.userId, action: 'update', entity: 'shift_order', entityId: team.id, data: { shiftIds: list } })
+    const { rows } = await db.query<ShiftRow>(`${SHIFT_SELECT} WHERE team_id = $1 AND (valid_to IS NULL OR valid_to >= current_date) ORDER BY kind, sort, start_time, lower(name)`, [team.id])
+    return rows.map(toShift)
+  })
+
   /**
    * Ändern. Mit `effectiveFrom` (nach dem bisherigen Beginn) bleibt die Vergangenheit unverändert:
    * Die alte Fassung endet am Vortag, ab dem Stichtag gilt eine neue Fassung mit eigener ID.
