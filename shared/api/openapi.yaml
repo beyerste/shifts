@@ -343,12 +343,12 @@ paths:
     parameters: [{ $ref: '#/components/parameters/id' }]
     get: { responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RotationGroup' } } } } } } }
     post:
-      requestBody: { content: { application/json: { schema: { type: object, required: [name, unit, startDate, userIds], properties: { name: { type: string }, unit: { enum: [day, week, holiday] }, length: { type: integer, minimum: 1, maximum: 52 }, changeWeekday: { type: integer, minimum: 0, maximum: 6, description: 'nur wöchentlich: Wechseltag, 0 = Montag; später nicht änderbar' }, startDate: { type: string, format: date }, userIds: { type: array, items: { type: string, format: uuid } } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [name, unit, startDate, userIds], properties: { name: { type: string }, unit: { enum: [day, week, holiday] }, length: { type: integer, minimum: 1, maximum: 52 }, changeWeekday: { type: integer, minimum: 0, maximum: 6, description: 'nur wöchentlich: Wechseltag, 0 = Montag; später nicht änderbar' }, direction: { enum: [forward, backward], default: forward }, startDate: { type: string, format: date }, userIds: { type: array, items: { type: string, format: uuid } } } } } } }
       responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/RotationGroup' } } } } }
   /v1/rotation-groups/{id}:
     parameters: [{ $ref: '#/components/parameters/id' }]
     patch:
-      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, direction: { enum: [forward, backward], description: 'gilt für den ganzen Plan der Rotation' } } } } } }
       responses: { '200': { description: OK } }
     delete: { responses: { '204': { description: Gelöscht }, '409': { description: Noch von Schichten genutzt } } }
   /v1/rotation-groups/{id}/members:
@@ -583,6 +583,7 @@ components:
         unit: { enum: [day, week, holiday] }
         length: { type: integer }
         changeWeekday: { type: integer, description: '0 = Montag … 6 = Sonntag' }
+        direction: { enum: [forward, backward] }
         startDate: { type: string, format: date }
         segments: { type: array, items: { type: object, properties: { validFrom: { type: string, format: date }, userIds: { type: array, items: { type: string } } } } }
     Holiday:

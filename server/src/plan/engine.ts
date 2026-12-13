@@ -55,6 +55,8 @@ export type RotationGroup = {
   length: number
   /** Nur wöchentlich: Wochentag des Wechsels (0 = Montag … 6 = Sonntag), Standard Montag */
   changeWeekday?: number
+  /** Richtung durch die Reihenfolge: vorwärts (Standard) oder rückwärts */
+  direction?: 'forward' | 'backward'
   /** Abschnitte nach Stichtag aufsteigend; der erste beginnt am Startdatum der Gruppe */
   segments: { validFrom: IsoDate; userIds: string[] }[]
 }
@@ -187,6 +189,10 @@ export function createPlanner(rules: TeamRules) {
     return Math.floor(k / group.length)
   }
 
+  /** +1 vorwärts, -1 rückwärts durch die Reihenfolge */
+  const step = (group: RotationGroup) => (group.direction === 'backward' ? -1 : 1)
+  const mod = (a: number, n: number) => ((a % n) + n) % n
+
   /** Startposition eines Abschnitts: weiter mit der Person nach der zuletzt eingeteilten (planregeln.md, Abschnitt 2) */
   const startPos = (group: RotationGroup, shift: Shift, index: number): number => {
     if (index === 0) return 0
@@ -199,15 +205,16 @@ export function createPlanner(rules: TeamRules) {
     const last = lastCountedDay(group, shift, prev.validFrom, seg.validFrom)
     if (last) {
       const n = prev.userIds.length
-      const lastPos = (startPos(group, shift, index - 1) + periods(group, shift, prev.validFrom, last)) % n
+      const d = step(group)
+      const lastPos = mod(startPos(group, shift, index - 1) + d * periods(group, shift, prev.validFrom, last), n)
       const lastUser = prev.userIds[lastPos]!
       if (seg.userIds.includes(lastUser)) {
         // Zuletzt eingeteilte Person ist weiter dabei: weiter mit der nächsten in der neuen Reihenfolge
-        result = (seg.userIds.indexOf(lastUser) + 1) % seg.userIds.length
+        result = mod(seg.userIds.indexOf(lastUser) + d, seg.userIds.length)
       } else {
         // Sie ist nicht mehr dabei: wer in der alten Reihenfolge als Nächstes dran gewesen wäre
         for (let j = 1; j < n; j++) {
-          const at = seg.userIds.indexOf(prev.userIds[(lastPos + j) % n]!)
+          const at = seg.userIds.indexOf(prev.userIds[mod(lastPos + d * j, n)]!)
           if (at >= 0) {
             result = at
             break
@@ -225,7 +232,8 @@ export function createPlanner(rules: TeamRules) {
     if (index < 0) return null
     const seg = group.segments[index]!
     const n = seg.userIds.length
-    const pos = (((startPos(group, shift, index) + periods(group, shift, seg.validFrom, date) + offset) % n) + n) % n
+    // Der Versatz zählt rückwärts: so wechselt eine Person vorwärts von Versatz 0 zu 1 zu 2 (z. B. Früh → Spät → Nacht)
+    const pos = mod(startPos(group, shift, index) + step(group) * periods(group, shift, seg.validFrom, date) - offset, n)
     return seg.userIds[pos] ?? null
   }
 
@@ -342,7 +350,7 @@ export function createPlanner(rules: TeamRules) {
             const at = seg.userIds.indexOf(planned)
             userId = null
             for (let j = 1; j < seg.userIds.length; j++) {
-              const next = seg.userIds[(at + j) % seg.userIds.length]!
+              const next = seg.userIds[mod(at + step(group!) * j, seg.userIds.length)]!
               if (!absenceOf(next, date)) {
                 userId = next
                 break

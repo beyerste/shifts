@@ -97,6 +97,7 @@ export type RotationGroup = {
   length: number
   /** nur wöchentlich: 0 = Montag … 6 = Sonntag */
   changeWeekday: number
+  direction: 'forward' | 'backward'
   startDate: string
   segments: { validFrom: string; userIds: string[] }[]
 }

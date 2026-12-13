@@ -213,7 +213,7 @@ Der Plan wird **nicht** für Monate im Voraus als fertige Tabelle gespeichert. G
 1. Für jeden Tag alle gültigen Schichten bestimmen (Wochentag, gültig von/bis). An einem Feiertag der Team-Region entscheidet der Feiertagsmodus des Teams, welche normalen Schichten entfallen und welche Feiertagsschichten gelten.
 2. Besetzung bestimmen:
    - fest zugewiesen: die Person
-   - Rotation: Position = (Anzahl Perioden seit Startdatum + Versatz der Schicht) mod Anzahl Personen
+   - Rotation: Position = (Anzahl Perioden seit Startdatum − Versatz der Schicht) mod Anzahl Personen; vorwärts wechselt eine Person von Versatz 0 zu 1 zu 2 (Details in planregeln.md)
    - Feiertagsschicht mit „andere Schicht“: die Person, die die angegebene Schicht an diesem Tag ohne Feiertag gehabt hätte (vor Ausnahmen)
    - Feiertagsrotation: Position = (Anzahl Feiertage seit Startdatum, für die die Schicht gilt) mod Anzahl Personen
 3. Ausnahmen anwenden, in dieser Reihenfolge: manuelle Änderung, Tausch, Abwesenheit (Urlaub, Krankheit).
