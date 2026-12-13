@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { del, get, put } from '../api'
-import { Dialog, ErrorMessage, Loading, Tabs, useAction, useLoad } from '../components'
+import { Dialog, ErrorMessage, Loading, Tabs, useAction, useLoad, useSessionState } from '../components'
 import { addDays, addMonths, days, formatDate, monthEnd, monthStart, timeOf, todayIso, weekday, weekStartOf } from '../dates'
 import { localized, useI18n } from '../i18n'
 import { Link } from '../router'
@@ -15,8 +15,9 @@ type View = 'day' | 'week' | 'month'
 export function TeamPlanPage({ teamId }: { teamId: string }) {
   const { t, locale } = useI18n()
   const { me } = useApp()
-  const [view, setView] = useState<View>('week')
-  const [anchor, setAnchor] = useState(todayIso())
+  // Ansicht und Datum überstehen ein Neuladen der Seite
+  const [view, setView] = useSessionState<View>(`plan.${teamId}.view`, 'week')
+  const [anchor, setAnchor] = useSessionState(`plan.${teamId}.anchor`, todayIso())
   const team = useLoad(() => get<Team>(`/v1/teams/${teamId}`), [teamId])
   // Tagesansicht lädt den Vortag mit, damit Nachtdienste von gestern sichtbar sind; die Woche beginnt am Wochenbeginn des Teams
   const from = view === 'day' ? addDays(anchor, -1) : view === 'week' ? weekStartOf(anchor, team.data?.weekStart ?? 0) : monthStart(anchor)

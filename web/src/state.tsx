@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { get, getSession, onSessionChange, post, setSession } from './api'
 import type { Me } from './types'
 
@@ -15,6 +15,8 @@ const Ctx = createContext<AppState>({ me: null, loading: true, reload: async () 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(!!getSession())
+  const meRef = useRef<Me | null>(null)
+  meRef.current = me
 
   const reload = useCallback(async () => {
     if (!getSession()) {
@@ -35,7 +37,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     void reload()
     return onSessionChange((s) => {
       if (!s) setMe(null)
-      else {
+      else if (meRef.current) {
+        // Token erneuert (alle paar Minuten) oder anderer Tab: still nachladen, ohne die Seite neu aufzubauen
+        void reload()
+      } else {
         // Nach dem Anmelden erst „lädt“, damit nicht kurz die Anmeldeseite erscheint
         setLoading(true)
         void reload()
