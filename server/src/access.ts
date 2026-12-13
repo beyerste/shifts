@@ -18,6 +18,7 @@ export type TeamRow = {
   holiday_subdivision: string | null
   holiday_mode: 'holiday_shifts' | 'off' | 'regular' | 'per_shift'
   workdays: number
+  week_start: number
   sick_report_policy: 'self_and_admins' | 'members' | 'admins'
   created_at: Date
 }

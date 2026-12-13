@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { del, get, put } from '../api'
 import { Dialog, ErrorMessage, Loading, Tabs, useAction, useLoad } from '../components'
-import { addDays, addMonths, days, formatDate, mondayOf, monthEnd, monthStart, timeOf, todayIso, weekday } from '../dates'
+import { addDays, addMonths, days, formatDate, monthEnd, monthStart, timeOf, todayIso, weekday, weekStartOf } from '../dates'
 import { localized, useI18n } from '../i18n'
 import { Link } from '../router'
 import { useApp } from '../state'
@@ -17,12 +17,16 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
   const { me } = useApp()
   const [view, setView] = useState<View>('week')
   const [anchor, setAnchor] = useState(todayIso())
-  // Tagesansicht lädt den Vortag mit, damit Nachtdienste von gestern sichtbar sind
-  const from = view === 'day' ? addDays(anchor, -1) : view === 'week' ? mondayOf(anchor) : monthStart(anchor)
-  const to = view === 'day' ? anchor : view === 'week' ? addDays(from, 6) : monthEnd(anchor)
   const team = useLoad(() => get<Team>(`/v1/teams/${teamId}`), [teamId])
+  // Tagesansicht lädt den Vortag mit, damit Nachtdienste von gestern sichtbar sind; die Woche beginnt am Wochenbeginn des Teams
+  const from = view === 'day' ? addDays(anchor, -1) : view === 'week' ? weekStartOf(anchor, team.data?.weekStart ?? 0) : monthStart(anchor)
+  const to = view === 'day' ? anchor : view === 'week' ? addDays(from, 6) : monthEnd(anchor)
   const members = useLoad(() => get<Member[]>(`/v1/teams/${teamId}/members`), [teamId])
-  const plan = useLoad(() => get<TeamPlan>(`/v1/teams/${teamId}/plan?from=${from}&to=${to}`), [teamId, from, to])
+  const plan = useLoad(
+    // Erst laden, wenn das Team (und damit der Wochenbeginn) bekannt ist
+    () => (team.data ? get<TeamPlan>(`/v1/teams/${teamId}/plan?from=${from}&to=${to}`) : new Promise<TeamPlan>(() => undefined)),
+    [teamId, from, to, !!team.data],
+  )
   const [editing, setEditing] = useState<Entry>()
   const [sick, setSick] = useState(false)
 

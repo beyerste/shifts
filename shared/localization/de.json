@@ -470,6 +470,8 @@
   "team.tab.swaps": "Tausch",
   "team.tab.tasks": "Aufgaben",
   "team.toPlan": "Zum Plan",
+  "team.weekStart": "Woche beginnt am",
+  "team.weekStartHint": "Erster Tag der Wochenansicht im Plan.",
   "team.workdays": "Arbeitstage",
   "team.workdaysHint": "Zählen als Urlaubstage. Schichten können trotzdem an jedem Wochentag stattfinden."
 }

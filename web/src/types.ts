@@ -43,6 +43,8 @@ export type Team = {
   holidaySubdivision: string | null
   holidayMode: HolidayMode
   workdays: number
+  /** erster Tag der Wochenansicht, 0 = Montag … 6 = Sonntag */
+  weekStart: number
   sickReportPolicy: SickPolicy
   admin?: boolean
   member?: boolean
