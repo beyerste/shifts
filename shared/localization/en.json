@@ -470,6 +470,8 @@
   "team.tab.swaps": "Swaps",
   "team.tab.tasks": "Tasks",
   "team.toPlan": "View plan",
+  "team.weekStart": "Week starts on",
+  "team.weekStartHint": "First day of the week view in the plan.",
   "team.workdays": "Working days",
   "team.workdaysHint": "These count as vacation days. Shifts can still run on any day of the week."
 }

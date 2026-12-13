@@ -16,6 +16,7 @@ export function toTeam(team: TeamRow, access?: Pick<TeamAccess, 'admin' | 'membe
     holidaySubdivision: team.holiday_subdivision,
     holidayMode: team.holiday_mode,
     workdays: team.workdays,
+    weekStart: team.week_start,
     sickReportPolicy: team.sick_report_policy,
     createdAt: team.created_at.toISOString(),
     ...(access ? { admin: access.admin, member: access.member } : {}),
@@ -71,13 +72,14 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
     const holidayMode = v.oneOf(input, 'holidayMode', ['holiday_shifts', 'off', 'regular', 'per_shift'] as const)
     const workdays = v.integer(input, 'workdays', 1, 127)
     const sickReportPolicy = v.oneOf(input, 'sickReportPolicy', ['self_and_admins', 'members', 'admins'] as const)
+    const weekStart = v.integer(input, 'weekStart', 0, 6)
     const { rows } = await db.query<TeamRow>(
       `UPDATE teams SET name = coalesce($2, name), color = coalesce($3, color),
          holiday_subdivision = CASE WHEN $4 THEN $5 ELSE holiday_subdivision END,
          holiday_mode = coalesce($6, holiday_mode), workdays = coalesce($7, workdays),
-         sick_report_policy = coalesce($8, sick_report_policy), updated_at = now()
+         sick_report_policy = coalesce($8, sick_report_policy), week_start = coalesce($9, week_start), updated_at = now()
        WHERE id = $1 RETURNING *`,
-      [access.team.id, name ?? null, color ?? null, subdivision !== undefined, subdivision ?? null, holidayMode ?? null, workdays ?? null, sickReportPolicy ?? null],
+      [access.team.id, name ?? null, color ?? null, subdivision !== undefined, subdivision ?? null, holidayMode ?? null, workdays ?? null, sickReportPolicy ?? null, weekStart ?? null],
     )
     await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'update', entity: 'team', entityId: access.team.id, data: input })
     return toTeam(rows[0]!, access)

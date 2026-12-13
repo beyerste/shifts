@@ -295,7 +295,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/id' }]
     get: { responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } } } }
     patch:
-      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, color: { $ref: '#/components/schemas/Color' }, holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }, holidayMode: { $ref: '#/components/schemas/HolidayMode' }, workdays: { type: integer, minimum: 1, maximum: 127 }, sickReportPolicy: { enum: [members, self_and_admins, admins] } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, color: { $ref: '#/components/schemas/Color' }, holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }, holidayMode: { $ref: '#/components/schemas/HolidayMode' }, workdays: { type: integer, minimum: 1, maximum: 127 }, weekStart: { type: integer, minimum: 0, maximum: 6, description: 'erster Tag der Wochenansicht, 0 = Montag' }, sickReportPolicy: { enum: [members, self_and_admins, admins] } } } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } } }
     delete: { summary: Nur Firmen-Admins, responses: { '204': { description: Gelöscht } } }
   /v1/teams/{id}/members:
@@ -493,6 +493,7 @@ components:
         holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }
         holidayMode: { $ref: '#/components/schemas/HolidayMode' }
         workdays: { type: integer, description: 'Bitmaske, Bit 0 = Montag; zählt für Urlaubstage' }
+        weekStart: { type: integer, description: 'erster Tag der Wochenansicht, 0 = Montag … 6 = Sonntag' }
         sickReportPolicy: { enum: [members, self_and_admins, admins] }
         admin: { type: boolean }
         member: { type: boolean }

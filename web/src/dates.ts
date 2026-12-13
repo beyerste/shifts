@@ -19,6 +19,11 @@ export function mondayOf(date: string): string {
   return addDays(date, -weekday(date))
 }
 
+/** Beginn der Woche, die `date` enthält, wenn die Woche am Wochentag `start` beginnt (0 = Montag) */
+export function weekStartOf(date: string, start: number): string {
+  return addDays(date, -((weekday(date) - start + 7) % 7))
+}
+
 export function monthStart(date: string): string {
   return `${date.slice(0, 7)}-01`
 }

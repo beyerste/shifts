@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { del, get, patch, post } from '../api'
 import { Check, Dialog, ErrorMessage, Field, Loading, Tabs, WeekdayPicker, useAction, useLoad } from '../components'
-import { formatDate, todayIso } from '../dates'
+import { formatDate, todayIso, weekdayNames } from '../dates'
 import { localized, useI18n } from '../i18n'
 import { Link, navigate, useLocation } from '../router'
 import { useApp } from '../state'
@@ -462,9 +462,10 @@ function HolidaysTab({ team }: { team: Team }) {
 }
 
 function SettingsTab({ team, onSaved }: { team: Team; onSaved: (t: Team) => void }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { me, reload } = useApp()
   const [name, setName] = useState(team.name)
+  const [weekStart, setWeekStart] = useState(team.weekStart ?? 0)
   const [color, setColor] = useState(team.color)
   const [subdivision, setSubdivision] = useState(team.holidaySubdivision)
   const [holidayMode, setHolidayMode] = useState<HolidayMode>(team.holidayMode)
@@ -476,7 +477,7 @@ function SettingsTab({ team, onSaved }: { team: Team; onSaved: (t: Team) => void
     e.preventDefault()
     setSaved(false)
     void action.run(async () => {
-      onSaved(await patch<Team>(`/v1/teams/${team.id}`, { name, color, holidaySubdivision: subdivision, holidayMode, workdays, sickReportPolicy: sickPolicy }))
+      onSaved(await patch<Team>(`/v1/teams/${team.id}`, { name, color, holidaySubdivision: subdivision, holidayMode, workdays, weekStart, sickReportPolicy: sickPolicy }))
       setSaved(true)
       await reload()
     })
@@ -514,6 +515,15 @@ function SettingsTab({ team, onSaved }: { team: Team; onSaved: (t: Team) => void
           </label>
         ))}
       </fieldset>
+      <Field label={t('team.weekStart')} hint={t('team.weekStartHint')}>
+        <select value={weekStart} onChange={(e) => setWeekStart(Number(e.target.value))}>
+          {weekdayNames(locale, 'long').map((day, i) => (
+            <option key={i} value={i}>
+              {day}
+            </option>
+          ))}
+        </select>
+      </Field>
       <Field label={t('team.workdays')} hint={t('team.workdaysHint')}>
         <WeekdayPicker value={workdays} onChange={(v) => v && setWorkdays(v)} />
       </Field>
