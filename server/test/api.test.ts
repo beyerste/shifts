@@ -228,6 +228,14 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const after = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-11&to=2027-01-13`, undefined, admin))
     assert.deepEqual(after.entries.map((e: any) => e.userId), [clara.id, dirk.id, anna.id])
 
+    // Richtung umkehren: gilt für den ganzen Plan der Gruppe
+    const backward = ok(await request('PATCH', `/v1/rotation-groups/${group.id}`, { direction: 'backward' }, admin))
+    assert.equal(backward.direction, 'backward')
+    const reversed = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-05&to=2027-01-08`, undefined, admin))
+    assert.deepEqual(reversed.entries.map((e: any) => e.userId), [clara.id, ben.id, anna.id, clara.id])
+    assert.equal((await request('PATCH', `/v1/rotation-groups/${group.id}`, { direction: 'sideways' }, admin)).statusCode, 400)
+    ok(await request('PATCH', `/v1/rotation-groups/${group.id}`, { direction: 'forward' }, admin))
+
     // Wöchentliche Bereitschaft mit Wechsel am Mittwoch
     const weekly = ok(await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'Bereitschaft', unit: 'week', changeWeekday: 2, startDate: '2027-01-04', userIds: [anna.id, ben.id] }, admin), 201)
     assert.equal(weekly.changeWeekday, 2)

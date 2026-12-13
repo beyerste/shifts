@@ -30,7 +30,9 @@ Bei *n* Tagen bzw. Wochen pro Person wechselt die Person nach *n* Einsatztagen b
 
 **Feiertage, Urlaub und Krankheit halten die Rotation nicht an.** Die Zählung läuft weiter, als gäbe es sie nicht. So bleibt der Plan vorhersehbar, und für Feiertagsschichten mit „andere Schicht“ lässt sich bestimmen, wer an einem Feiertag regulär dran gewesen wäre.
 
-Position = (gezählte Einsatztage bzw. Wochen seit Start ÷ *n*, abgerundet, + Versatz der Schicht) mod Anzahl Personen.
+**Richtung:** Jede Rotation läuft vorwärts (A, B, C, A …, Standard) oder rückwärts (A, C, B, A …) durch ihre Reihenfolge. Bei mehreren Schichten mit Versatz entscheidet die Richtung, wohin eine Person wechselt: vorwärts hat, wer Spätdienst (Versatz 1) hatte, am nächsten Einsatztag Frühdienst; rückwärts hat, wer Frühdienst hatte, am nächsten Einsatztag Spätdienst. Die Richtung lässt sich später ändern und gilt dann für den ganzen Plan der Rotation.
+
+Position = (Startposition ± gezählte Einsatztage bzw. Wochen seit Start ÷ *n*, abgerundet, + Versatz der Schicht) mod Anzahl Personen; + bei vorwärts, − bei rückwärts.
 
 ### Prüfwerte
 
@@ -96,7 +98,16 @@ Dieselbe Bereitschaft **alle 2 Wochen**, Start Mo 4.1.2027:
 | 18.1.–31.1. | B |
 | 1.2.–14.2. | A |
 
-**Änderung der Gruppe:** Ab Mo 11.1.2027 kommt Dirk (D) als vierte Person dazu, Reihenfolge A, B, C, D. Bis 10.1. bleibt alles wie oben. Ab dem Stichtag beginnt ein neuer Abschnitt: Die Zählung startet am Stichtag neu, und zwar mit der Person, die nach der zuletzt eingeteilten Person kommt. So kommt niemand zweimal hintereinander oder gar nicht dran.
+Frühdienst und Spätdienst (Versatz 1) Mo–Fr, Rotation A, B, C, täglich, **rückwärts**, Start Mo 4.1.2027:
+
+| Tag | Frühdienst | Spätdienst |
+| --- | --- | --- |
+| Mo 4.1. | A | B |
+| Di 5.1. | C | A |
+| Mi 6.1. | B | C |
+| Mo 11.1. | B | C |
+
+**Änderung der Gruppe:** Ab Mo 11.1.2027 kommt Dirk (D) als vierte Person dazu, Reihenfolge A, B, C, D. Bis 10.1. bleibt alles wie oben. Ab dem Stichtag beginnt ein neuer Abschnitt: Die Zählung startet am Stichtag neu, und zwar mit der Person, die nach der zuletzt eingeteilten Person kommt (bei rückwärts: die vor ihr). So kommt niemand zweimal hintereinander oder gar nicht dran.
 
 | Tag | Person |
 | --- | --- |

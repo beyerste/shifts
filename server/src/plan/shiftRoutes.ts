@@ -265,16 +265,17 @@ export async function shiftRoutes(app: FastifyInstance): Promise<void> {
     const length = v.integer(input, 'length', 1, 52) ?? 1
     // Wechseltag nur bei wöchentlicher Rotation; später nicht änderbar, sonst verschöbe sich der bisherige Plan
     const changeWeekday = unit === 'week' ? (v.integer(input, 'changeWeekday', 0, 6) ?? 0) : 0
+    const direction = v.oneOf(input, 'direction', ['forward', 'backward'] as const) ?? 'forward'
     const startDate = v.date(input, 'startDate')!
     const ids = userIds(input)
     await requireMembers(db, team.id, ids)
     const { rows } = await db.query<{ id: string }>(
-      'INSERT INTO rotation_groups (team_id, name, period_unit, period_length, change_weekday, start_date) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
-      [team.id, name, unit, length, changeWeekday, startDate],
+      'INSERT INTO rotation_groups (team_id, name, period_unit, period_length, change_weekday, direction, start_date) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
+      [team.id, name, unit, length, changeWeekday, direction, startDate],
     )
     const id = rows[0]!.id
     await db.query('INSERT INTO rotation_segments (group_id, valid_from, user_ids) VALUES ($1, $2, $3)', [id, startDate, ids])
-    await audit(db, { organizationId: team.organization_id, actorId: actor.userId, action: 'create', entity: 'rotation_group', entityId: id, data: { name, unit, length, changeWeekday, startDate, userIds: ids } })
+    await audit(db, { organizationId: team.organization_id, actorId: actor.userId, action: 'create', entity: 'rotation_group', entityId: id, data: { name, unit, length, changeWeekday, direction, startDate, userIds: ids } })
     return reply.code(201).send((await loadGroups(db, team.id)).find((g) => g.id === id))
   })
 
@@ -287,9 +288,13 @@ export async function shiftRoutes(app: FastifyInstance): Promise<void> {
   app.patch<{ Params: { id: string } }>('/v1/rotation-groups/:id', async (request) => {
     const actor = await app.actor(request)
     const { group, access } = await groupAccess(actor, v.idParam(request.params.id))
-    const name = v.name(v.body(request.body), 'name', 100, true)
+    const input = v.body(request.body)
+    const name = v.name(input, 'name', 100, true)
+    // Die Richtung darf sich ändern: sie gilt dann für den ganzen Plan der Gruppe
+    const direction = v.oneOf(input, 'direction', ['forward', 'backward'] as const)
     if (name) await db.query('UPDATE rotation_groups SET name = $2 WHERE id = $1', [group.id, name])
-    await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'update', entity: 'rotation_group', entityId: group.id, data: { name } })
+    if (direction) await db.query('UPDATE rotation_groups SET direction = $2 WHERE id = $1', [group.id, direction])
+    await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'update', entity: 'rotation_group', entityId: group.id, data: { name, direction } })
     return (await loadGroups(db, group.team_id)).find((g) => g.id === group.id)
   })
 
