@@ -105,7 +105,7 @@ describe('2. Rotation', () => {
   })
   test('dieselbe Rotation mit Versatz 1', () => {
     const rules = team({ shifts: [shift({ id: 'frueh' }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', rotationOffset: 1 })] })
-    assert.deepEqual(who(rules, 'spaet', '2027-01-04', '2027-01-06'), { '2027-01-04': B, '2027-01-05': C, '2027-01-06': A })
+    assert.deepEqual(who(rules, 'spaet', '2027-01-04', '2027-01-06'), { '2027-01-04': C, '2027-01-05': A, '2027-01-06': B })
   })
   test('wöchentlich ab Mittwoch: Woche beginnt am Montag', () => {
     const rules = team({
@@ -185,10 +185,10 @@ describe('2. Rotation', () => {
         '2027-01-04': A, '2027-01-05': C, '2027-01-06': B, '2027-01-07': A, '2027-01-08': C, '2027-01-11': B, '2027-01-12': A,
       })
     })
-    test('mit Versatz 1: wer Frühdienst hatte, hat am nächsten Tag Spätdienst', () => {
+    test('mit Versatz 1: wer Spätdienst hatte, hat am nächsten Tag Frühdienst', () => {
       const rules = team({ groups: back(), shifts: [shift({ id: 'frueh' }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', rotationOffset: 1 })] })
       assert.deepEqual(who(rules, 'frueh', '2027-01-04', '2027-01-06'), { '2027-01-04': A, '2027-01-05': C, '2027-01-06': B })
-      assert.deepEqual(who(rules, 'spaet', '2027-01-04', '2027-01-06'), { '2027-01-04': B, '2027-01-05': A, '2027-01-06': C })
+      assert.deepEqual(who(rules, 'spaet', '2027-01-04', '2027-01-06'), { '2027-01-04': C, '2027-01-05': B, '2027-01-06': A })
     })
     test('Änderung der Gruppe: weiter mit der Person vor der zuletzt eingeteilten', () => {
       const rules = team({ groups: back({ segments: [{ validFrom: '2027-01-04', userIds: [A, B, C] }, { validFrom: '2027-01-11', userIds: [A, B, C, D] }] }) })
@@ -355,13 +355,13 @@ describe('5. Abwesenheit und Vertretung', () => {
     assert.equal(e.status, 'assigned')
     assert.equal(e.reason, 'cover')
   })
-  test('Vorschlag für die Vertretung: C (B hat Spätdienst)', () => {
+  test('Vorschlag für die Vertretung: B (C hat Spätdienst)', () => {
     const rules = team({
       absences: vacationA,
       shifts: [shift({ id: 'frueh', critical: true }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', rotationOffset: 1 })],
     })
     const plan = createPlanner(rules).plan('2027-01-04', '2027-01-04')
-    assert.deepEqual(coverCandidates(plan.entries, '2027-01-04', [A, B, C], vacationA), [C])
+    assert.deepEqual(coverCandidates(plan.entries, '2027-01-04', [A, B, C], vacationA), [B])
   })
   test('Urlaubstage', () => {
     const planner = createPlanner(team({}))
@@ -408,8 +408,8 @@ describe('6. Aufgaben', () => {
   test('Rotation über Schichten: Mo Früh, Di Spät, …', () => {
     const rules = team({ shifts: [shift({ id: 'frueh' }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', rotationOffset: 1 })] })
     const task = post({ target: 'shift_rotation', rotationGroupId: null, shiftIds: ['frueh', 'spaet'] })
-    // Früh: A B C A B, Spät: B C A B C → Mo Früh A, Di Spät C, Mi Früh C, Do Spät B, Fr Früh B
-    assert.deepEqual(tasks(rules, task), { '2027-01-04': A, '2027-01-05': C, '2027-01-06': C, '2027-01-07': B, '2027-01-08': B })
+    // Früh: A B C A B, Spät: C A B C A → Mo Früh A, Di Spät A, Mi Früh C, Do Spät C, Fr Früh B
+    assert.deepEqual(tasks(rules, task), { '2027-01-04': A, '2027-01-05': A, '2027-01-06': C, '2027-01-07': C, '2027-01-08': B })
   })
   test('an Feiertagen: entfällt oder findet statt', () => {
     const easter = (onHoliday: Task['onHoliday']) => tasks(team({}), post({ onHoliday }), '2027-03-29', '2027-03-29')['2027-03-29']

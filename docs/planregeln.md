@@ -30,9 +30,9 @@ Bei *n* Tagen bzw. Wochen pro Person wechselt die Person nach *n* Einsatztagen b
 
 **Feiertage, Urlaub und Krankheit halten die Rotation nicht an.** Die Zählung läuft weiter, als gäbe es sie nicht. So bleibt der Plan vorhersehbar, und für Feiertagsschichten mit „andere Schicht“ lässt sich bestimmen, wer an einem Feiertag regulär dran gewesen wäre.
 
-**Richtung:** Jede Rotation läuft vorwärts (A, B, C, A …, Standard) oder rückwärts (A, C, B, A …) durch ihre Reihenfolge. Bei mehreren Schichten mit Versatz entscheidet die Richtung, wohin eine Person wechselt: vorwärts hat, wer Spätdienst (Versatz 1) hatte, am nächsten Einsatztag Frühdienst; rückwärts hat, wer Frühdienst hatte, am nächsten Einsatztag Spätdienst. Die Richtung lässt sich später ändern und gilt dann für den ganzen Plan der Rotation.
+**Richtung:** Jede Rotation läuft vorwärts (A, B, C, A …, Standard) oder rückwärts (A, C, B, A …) durch ihre Reihenfolge. Bei mehreren Schichten mit Versatz entscheidet die Richtung, wohin eine Person wechselt: vorwärts geht es von Versatz 0 zu 1 zu 2, also hat z. B. wer Frühdienst (Versatz 0) hatte, am nächsten Einsatztag Spätdienst (Versatz 1); rückwärts geht es von 2 zu 1 zu 0, also von Spät- zu Frühdienst. Die Richtung lässt sich später ändern und gilt dann für den ganzen Plan der Rotation.
 
-Position = (Startposition ± gezählte Einsatztage bzw. Wochen seit Start ÷ *n*, abgerundet, + Versatz der Schicht) mod Anzahl Personen; + bei vorwärts, − bei rückwärts.
+Position = (Startposition ± gezählte Einsatztage bzw. Wochen seit Start ÷ *n*, abgerundet, − Versatz der Schicht) mod Anzahl Personen; ± ist + bei vorwärts und − bei rückwärts.
 
 ### Prüfwerte
 
@@ -62,9 +62,11 @@ Spätdienst Mo–Fr, **dieselbe Rotation mit Versatz 1**:
 
 | Tag | Person |
 | --- | --- |
-| Mo 4.1. | B |
-| Di 5.1. | C |
-| Mi 6.1. | A |
+| Mo 4.1. | C |
+| Di 5.1. | A |
+| Mi 6.1. | B |
+
+Wer Frühdienst hatte, hat also am nächsten Einsatztag Spätdienst (A: Mo früh, Di spät).
 
 Bereitschaft, Rotation A, B, **wöchentlich**, Start Mi 6.1.2027 (die Woche beginnt am Montag 4.1.):
 
@@ -102,10 +104,10 @@ Frühdienst und Spätdienst (Versatz 1) Mo–Fr, Rotation A, B, C, täglich, **r
 
 | Tag | Frühdienst | Spätdienst |
 | --- | --- | --- |
-| Mo 4.1. | A | B |
-| Di 5.1. | C | A |
-| Mi 6.1. | B | C |
-| Mo 11.1. | B | C |
+| Mo 4.1. | A | C |
+| Di 5.1. | C | B |
+| Mi 6.1. | B | A |
+| Mo 11.1. | B | A |
 
 **Änderung der Gruppe:** Ab Mo 11.1.2027 kommt Dirk (D) als vierte Person dazu, Reihenfolge A, B, C, D. Bis 10.1. bleibt alles wie oben. Ab dem Stichtag beginnt ein neuer Abschnitt: Die Zählung startet am Stichtag neu, und zwar mit der Person, die nach der zuletzt eingeteilten Person kommt (bei rückwärts: die vor ihr). So kommt niemand zweimal hintereinander oder gar nicht dran.
 
@@ -194,7 +196,7 @@ Reihenfolge, in der Ausnahmen angewendet werden: **manuelle Änderung → Tausch
 | A hat am Mo 4.1. Urlaub, Frühdienst ist eine normale Schicht | Einsatz „fällt aus“, keine Vertretung, die Rotation läuft weiter: Di 5.1. B |
 | A hat am Mo 4.1. Urlaub, Frühdienst ist **wichtig** | Einsatz „unbesetzt“, hervorgehoben; Hinweis schon beim Urlaubsantrag |
 | Team-Admin trägt C als Vertretung für den 4.1. ein | 4.1. C mit Vermerk „Vertretung“ |
-| Vertretungsvorschlag für den 4.1. | alle anwesenden Mitglieder ohne anderen Einsatz an dem Tag, hier C (B hat Spätdienst) |
+| Vertretungsvorschlag für den 4.1. | alle anwesenden Mitglieder ohne anderen Einsatz an dem Tag, hier B (C hat Spätdienst) |
 
 **Urlaubstage:** gezählt werden die Arbeitstage des Teams ohne Feiertage der Team-Region. Die Arbeitstage sind eine Team-Einstellung (Standard Mo–Fr); ein Team, das auch am Wochenende arbeitet, kann z. B. Mo–Sa oder Mo–So einstellen. In den Beispielen gilt der Standard Mo–Fr.
 

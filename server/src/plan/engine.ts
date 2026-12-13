@@ -232,7 +232,8 @@ export function createPlanner(rules: TeamRules) {
     if (index < 0) return null
     const seg = group.segments[index]!
     const n = seg.userIds.length
-    const pos = mod(startPos(group, shift, index) + step(group) * periods(group, shift, seg.validFrom, date) + offset, n)
+    // Der Versatz zählt rückwärts: so wechselt eine Person vorwärts von Versatz 0 zu 1 zu 2 (z. B. Früh → Spät → Nacht)
+    const pos = mod(startPos(group, shift, index) + step(group) * periods(group, shift, seg.validFrom, date) - offset, n)
     return seg.userIds[pos] ?? null
   }
 
