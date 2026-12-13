@@ -145,3 +145,24 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 export function Swatch({ color }: { color: string }) {
   return <span className="swatch" style={{ background: color }} aria-hidden="true" />
 }
+
+/** Wie useState, merkt sich den Wert aber für diesen Tab (sessionStorage), damit er ein Neuladen übersteht */
+export function useSessionState<T>(key: string, initial: T): [T, (value: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const stored = sessionStorage.getItem(key)
+      return stored === null ? initial : (JSON.parse(stored) as T)
+    } catch {
+      return initial
+    }
+  })
+  const set = (next: T) => {
+    setValue(next)
+    try {
+      sessionStorage.setItem(key, JSON.stringify(next))
+    } catch {
+      // ohne Speicher geht es auch
+    }
+  }
+  return [value, set]
+}

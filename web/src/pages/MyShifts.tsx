@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { get } from '../api'
-import { ErrorMessage, Loading, useLoad } from '../components'
+import { ErrorMessage, Loading, useLoad, useSessionState } from '../components'
 import { addDays, days, formatDate, hours, timeOf, todayIso } from '../dates'
 import { localized, useI18n } from '../i18n'
 import { Link } from '../router'
@@ -15,7 +15,7 @@ const SPAN = 28
 export function MyShiftsPage() {
   const { t, locale } = useI18n()
   const { me } = useApp()
-  const [from, setFrom] = useState(todayIso())
+  const [from, setFrom] = useSessionState('my.from', todayIso())
   const to = addDays(from, SPAN - 1)
   const plan = useLoad(() => get<MyPlan>(`/v1/me/plan?from=${from}&to=${to}`), [from])
   const [swapping, setSwapping] = useState<MyEntry>()
