@@ -649,6 +649,8 @@ components:
         shiftId: { type: [string, 'null'] }
         rotationGroupId: { type: [string, 'null'] }
         shiftIds: { type: array, items: { type: string }, description: 'Nur bei shift_rotation: Reihenfolge, eine Schicht pro fälligem Tag' }
+        startTime: { type: [string, 'null'], description: 'Optional, HH:MM; nur zusammen mit endTime' }
+        endTime: { type: [string, 'null'], description: 'Optional, HH:MM; vor startTime = über Mitternacht' }
     PlannedTask:
       type: object
       properties:
@@ -661,6 +663,8 @@ components:
         reassigned: { type: boolean, description: wegen Abwesenheit an eine andere Person gegangen }
         shiftId: { type: string }
         requiresConfirmation: { type: boolean }
+        startTime: { type: [string, 'null'] }
+        endTime: { type: [string, 'null'] }
         done: { type: boolean }
         doneBy: { type: [string, 'null'] }
     MyPlan:

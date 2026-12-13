@@ -191,6 +191,12 @@ button.timeline-bar { cursor: pointer; }
 .timeline-bar.alert { background: #fde7e5; border-left-color: var(--danger); color: var(--danger); font-style: normal; }
 .timeline-bar.active { outline: 2px solid var(--danger); outline-offset: 1px; }
 /* Linie „jetzt“: in jeder Zeile ein Stück, zusammen eine durchgehende Linie */
+.timeline-task { position: absolute; height: 1.2rem; display: flex; align-items: center; white-space: nowrap; overflow: visible;
+  font-size: 0.75rem; background: color-mix(in srgb, var(--muted) 18%, white); border: 1px solid var(--border); border-left: 3px solid var(--muted); border-radius: 4px; z-index: 1; min-width: 0.4rem; }
+/* Beschriftung beginnt im Kästchen und darf über das Ende hinausragen, das Kästchen zeigt die Dauer */
+.timeline-task-label { padding: 0 0.3rem; }
+.timeline-task.open { color: var(--muted); font-style: italic; }
+.timeline-task.done { opacity: 0.6; }
 .timeline-now { position: absolute; top: -1px; bottom: -1px; width: 0; border-left: 2px solid var(--danger); z-index: 2; pointer-events: none; transform: translateX(-1px); }
 .timeline-now-label { position: absolute; top: 50%; transform: translate(-50%, -50%); background: var(--danger); color: #fff; border-radius: 4px; padding: 0 0.3rem; font-weight: 600; z-index: 1; }
 .day-title { display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; margin: 0.5rem 0; }

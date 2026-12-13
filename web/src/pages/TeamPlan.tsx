@@ -6,7 +6,7 @@ import { localized, useI18n } from '../i18n'
 import { Link } from '../router'
 import { useApp } from '../state'
 import { DayTimeline } from './DayTimeline'
-import { TaskCheck } from './Tasks'
+import { TaskCheck, taskTimes } from './Tasks'
 import { SickDialog } from './Absences'
 import type { CoverCandidate, Entry, Member, Team, TeamPlan, PlannedTask } from '../types'
 
@@ -148,9 +148,9 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                   .map((x) => (
                     <li key={x.taskId}>
                       {x.userId === me!.user.id || admin ? (
-                        <TaskCheck task={x} label={`${x.name} · ${x.userId ? names.get(x.userId) ?? '?' : t('task.open')}`} onChanged={() => undefined} />
+                        <TaskCheck task={x} label={`${taskTimes(x) ? `${taskTimes(x)} ` : ''}${x.name} · ${x.userId ? names.get(x.userId) ?? '?' : t('task.open')}`} onChanged={() => undefined} />
                       ) : (
-                        <span>{`${x.name} · ${x.userId ? names.get(x.userId) ?? '?' : t('task.open')}`}{x.done ? ' ✓' : ''}</span>
+                        <span>{`${taskTimes(x) ? `${taskTimes(x)} ` : ''}${x.name} · ${x.userId ? names.get(x.userId) ?? '?' : t('task.open')}`}{x.done ? ' ✓' : ''}</span>
                       )}
                       {x.reassigned ? <span className="badge small">{t('task.reassigned')}</span> : null}
                     </li>

@@ -7,7 +7,7 @@ import { Link } from '../router'
 import { useApp } from '../state'
 import type { MyEntry, MyPlan, MyTask } from '../types'
 import { SwapDialog, SwapInbox } from './Swaps'
-import { TaskCheck } from './Tasks'
+import { TaskCheck, taskTimes } from './Tasks'
 
 const SPAN = 28
 
@@ -109,7 +109,7 @@ export function MyShiftsPage() {
                   <ul className="plain task-list" aria-label={t('task.title')}>
                     {tasks.map((x) => (
                       <li key={x.taskId}>
-                        <TaskCheck task={x} label={x.name} onChanged={() => undefined} />
+                        <TaskCheck task={x} label={taskTimes(x) ? `${taskTimes(x)} ${x.name}` : x.name} onChanged={() => undefined} />
                         {x.reassigned ? <span className="badge small">{t('task.reassigned')}</span> : null}
                         {plan.data!.teams.length > 1 ? <span className="muted small"> · {x.teamName}</span> : null}
                       </li>

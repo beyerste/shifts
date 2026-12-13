@@ -9,7 +9,12 @@ type Draft = Omit<Task, 'id' | 'validTo'>
 
 const NEW_TASK: Draft = {
   name: '', description: null, weekdays: 31, validFrom: todayIso(), onHoliday: 'skip', requiresConfirmation: false,
-  target: 'rotation', shiftId: null, rotationGroupId: null, shiftIds: [],
+  target: 'rotation', shiftId: null, rotationGroupId: null, shiftIds: [], startTime: null, endTime: null,
+}
+
+/** „09:00–09:30“ oder leer, wenn die Aufgabe keine Zeiten hat */
+export function taskTimes(x: { startTime: string | null; endTime: string | null }): string {
+  return x.startTime && x.endTime ? `${x.startTime}–${x.endTime}` : ''
 }
 
 /** Abhaken bzw. Haken entfernen */
@@ -157,6 +162,7 @@ export function TasksTab({ team, members }: { team: Team; members: Member[] }) {
                   {names.filter((_, i) => x.weekdays & (1 << i)).join(', ')}
                   {' · '}
                   {target(x)}
+                  {taskTimes(x) ? ` · ${taskTimes(x)}` : ''}
                   {x.validFrom > todayIso() ? ` · ${t('shift.from', { date: formatDate(x.validFrom, locale) })}` : ''}
                   {x.validTo ? ` · ${t('shift.until', { date: formatDate(x.validTo, locale) })}` : ''}
                 </div>
@@ -207,7 +213,8 @@ function TaskDialog(props: { team: Team; shifts: Shift[]; groups: RotationGroup[
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const body = { ...d, description: d.description?.trim() || null }
+    const timed = !!(d.startTime && d.endTime)
+    const body = { ...d, description: d.description?.trim() || null, startTime: timed ? d.startTime : null, endTime: timed ? d.endTime : null }
     void action.run(async () => {
       if (props.task) await patch(`/v1/tasks/${props.task.id}`, body)
       else await post(`/v1/teams/${props.team.id}/tasks`, body)
@@ -287,6 +294,15 @@ function TaskDialog(props: { team: Team; shifts: Shift[]; groups: RotationGroup[
             </Field>
           </div>
         ) : null}
+        <div className="row">
+          <Field label={t('task.startTime')}>
+            <input type="time" required={!!d.endTime} value={d.startTime ?? ''} onChange={(e) => set('startTime', e.target.value || null)} />
+          </Field>
+          <Field label={t('task.endTime')} hint={d.startTime && d.endTime && d.endTime <= d.startTime ? t('shift.overnight') : undefined}>
+            <input type="time" required={!!d.startTime} value={d.endTime ?? ''} onChange={(e) => set('endTime', e.target.value || null)} />
+          </Field>
+        </div>
+        <p className="muted small">{t('task.timesHint')}</p>
         <Check label={t('task.requiresConfirmation')} checked={d.requiresConfirmation} onChange={(v) => set('requiresConfirmation', v)} />
         <Check label={t('task.runsOnHolidays')} checked={d.onHoliday === 'run'} onChange={(v) => set('onHoliday', v ? 'run' : 'skip')} />
         <Field label={t('shift.validFrom')}>
