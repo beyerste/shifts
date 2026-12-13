@@ -117,11 +117,8 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
                 width: `calc(${pct(end)} - ${pct(start)})`,
                 ...(color ? { background: `color-mix(in srgb, ${color} 30%, white)`, borderLeftColor: color } : {}),
               }
-              const text = (
-                <>
-                  <strong>{label}</strong> <span className="small">{timeOf(e.start)}–{timeOf(e.end)}</span>
-                </>
-              )
+              // Zeiten stehen links unter dem Schichtnamen und im Tooltip
+              const text = <strong>{label}</strong>
               const title = `${shift.name}: ${label}, ${timeOf(e.start)}–${timeOf(e.end)}${e.reason ? ` · ${t(`plan.reason.${e.reason}`)}` : ''}`
               return admin ? (
                 <button key={e.date} type="button" className={classes} style={style} title={title} onClick={() => onEdit(e)}>
