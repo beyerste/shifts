@@ -53,6 +53,8 @@ export function TasksTab({ team, members }: { team: Team; members: Member[] }) {
   const groups = useLoad(() => get<RotationGroup[]>(`/v1/teams/${team.id}/rotation-groups`), [team.id])
   const open = useLoad(() => get<PlannedTask[]>(`/v1/teams/${team.id}/tasks/unconfirmed?days=14`), [team.id])
   const [editing, setEditing] = useState<{ task?: Task; draft: Draft }>()
+  const [dragId, setDragId] = useState<string>()
+  const [overId, setOverId] = useState<string>()
   const action = useAction()
   const names = weekdayNames(locale)
   const memberName = (id: string | null) => (id ? members.find((m) => m.userId === id)?.displayName ?? '?' : t('task.open'))
@@ -65,6 +67,20 @@ export function TasksTab({ team, members }: { team: Team; members: Member[] }) {
     if (x.target === 'shift') return t('task.byShift', { name: shiftName(x.shiftId) })
     if (x.target === 'rotation') return t('task.byRotation', { name: groups.data!.find((g) => g.id === x.rotationGroupId)?.name ?? '?' })
     return t('task.byShiftOrder', { names: x.shiftIds.map(shiftName).join(' → ') })
+  }
+
+  /** Aufgabe `id` vor `beforeId` einsortieren (oder ans Ende) und die Reihenfolge speichern */
+  const reorder = (id: string, beforeId: string | null) => {
+    const items = tasks.data!
+    const moved = items.find((x) => x.id === id)
+    if (!moved || id === beforeId) return
+    const rest = items.filter((x) => x.id !== id)
+    const at = beforeId ? rest.findIndex((x) => x.id === beforeId) : rest.length
+    rest.splice(at < 0 ? rest.length : at, 0, moved)
+    void action.run(async () => {
+      tasks.setData(rest)
+      tasks.setData(await put<Task[]>(`/v1/teams/${team.id}/tasks/order`, { taskIds: rest.map((x) => x.id) }))
+    })
   }
 
   const remove = (x: Task) => {
@@ -99,10 +115,42 @@ export function TasksTab({ team, members }: { team: Team; members: Member[] }) {
         </button>
       </div>
       <p className="muted small">{t('task.intro')}</p>
+      {tasks.data.length > 1 ? <p className="muted small">{t('task.orderHint')}</p> : null}
       {tasks.data.length ? (
         <ul className="plain cards">
-          {tasks.data.map((x) => (
-            <li key={x.id} className="card row">
+          {tasks.data.map((x, i) => (
+            <li
+              key={x.id}
+              className={`card row${dragId === x.id ? ' dragging' : ''}${overId === x.id && dragId !== x.id ? ' drop-target' : ''}`}
+              draggable
+              onDragStart={(e) => {
+                setDragId(x.id)
+                e.dataTransfer.effectAllowed = 'move'
+                e.dataTransfer.setData('text/plain', x.id)
+              }}
+              onDragOver={(e) => {
+                if (!dragId) return
+                e.preventDefault()
+                setOverId(x.id)
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                if (dragId) {
+                  const from = tasks.data!.findIndex((y) => y.id === dragId)
+                  // Nach unten gezogen: hinter das Ziel, nach oben: davor
+                  reorder(dragId, from < i ? (tasks.data![i + 1]?.id ?? null) : x.id)
+                }
+                setDragId(undefined)
+                setOverId(undefined)
+              }}
+              onDragEnd={() => {
+                setDragId(undefined)
+                setOverId(undefined)
+              }}
+            >
+              <span className="drag-handle" aria-hidden="true" title={t('shift.dragHint')}>
+                ⠿
+              </span>
               <div className="grow">
                 <strong>{x.name}</strong> {x.requiresConfirmation ? <span className="badge">{t('task.confirmBadge')}</span> : null}
                 <div className="muted small">
@@ -114,6 +162,12 @@ export function TasksTab({ team, members }: { team: Team; members: Member[] }) {
                 </div>
                 {x.description ? <div className="small">{x.description}</div> : null}
               </div>
+              <button type="button" className="icon" aria-label={t('common.up')} disabled={i === 0} onClick={() => reorder(x.id, tasks.data![i - 1]!.id)}>
+                ↑
+              </button>
+              <button type="button" className="icon" aria-label={t('common.down')} disabled={i === tasks.data!.length - 1} onClick={() => reorder(x.id, tasks.data![i + 2]?.id ?? null)}>
+                ↓
+              </button>
               <button type="button" className="link" onClick={() => setEditing({ task: x, draft: { ...x } })}>
                 {t('common.edit')}
               </button>

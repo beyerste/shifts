@@ -172,7 +172,10 @@ export async function shiftRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Params: { id: string } }>('/v1/teams/:id/shifts', async (request, reply) => {
     const actor = await app.actor(request)
     const { team } = await teamAccess(db, actor, v.idParam(request.params.id), 'admin')
-    const fields = await shiftFields(db, team.id, v.body(request.body), undefined)
+    const input = v.body(request.body)
+    const fields = await shiftFields(db, team.id, input, undefined)
+    // Ohne Angabe kommt eine neue Schicht ans Ende der Reihenfolge
+    if (input.sort === undefined) fields.sort = (await db.query<{ next: number }>('SELECT coalesce(max(sort), 0) + 1 AS next FROM shifts WHERE team_id = $1', [team.id])).rows[0]!.next
     const row = await insertShift(db, team.id, fields)
     await audit(db, { organizationId: team.organization_id, actorId: actor.userId, action: 'create', entity: 'shift', entityId: row.id, data: { name: row.name } })
     return reply.code(201).send(toShift(row))

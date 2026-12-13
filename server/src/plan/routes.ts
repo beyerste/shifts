@@ -127,7 +127,8 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
       }
     }
     entries.sort((a, b) => a.start.localeCompare(b.start))
-    tasks.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'de'))
+    // Stabil nach Datum: innerhalb eines Tages bleibt die Reihenfolge der Aufgaben im Team erhalten
+    tasks.sort((a, b) => a.date.localeCompare(b.date))
     return { from, to, entries, tasks, holidays, teams: teams.map((t) => ({ id: t.id, name: t.name, color: t.color })) }
   })
 

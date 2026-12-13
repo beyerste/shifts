@@ -441,7 +441,7 @@
   "task.later": "(on the day itself)",
   "task.none": "No tasks yet.",
   "task.open": "open",
-  "task.orderHint": "The task goes to these shifts in order, to the next one on each due day.",
+  "task.orderHint": "Change the order by drag and drop or with the arrows. Tasks appear in this order everywhere.",
   "task.reassigned": "Cover",
   "task.requiresConfirmation": "Must be ticked off as done",
   "task.rotationHint": "Changes on every day the task is due.",

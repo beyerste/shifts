@@ -271,8 +271,8 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const twice = { dayTimes: [{ weekday: 4, startTime: '06:00', endTime: '12:00' }, { weekday: 4, startTime: '07:00', endTime: '12:00' }] }
     assert.equal((await request('PATCH', `/v1/shifts/${frueh.id}`, twice, admin)).statusCode, 400)
     ok(await request('PATCH', `/v1/shifts/${frueh.id}`, { dayTimes: [] }, admin))
-    // Schichten im Plan in der festgelegten Reihenfolge (Frühdienst steht seit dem Umsortieren auf Platz 2), sonst nach Anfangszeit
-    assert.deepEqual(week.shifts.map((x: any) => x.startTime), ['09:00', '16:00', '06:00'])
+    // Schichten im Plan in der festgelegten Reihenfolge; später angelegte Schichten stehen am Ende
+    assert.deepEqual(week.shifts.map((x: any) => x.startTime), ['06:00', '09:00', '16:00'])
     const standby = week.entries.filter((e: any) => e.shiftId !== frueh.id)
     assert.deepEqual(standby.map((e: any) => e.userId), [anna.id, ben.id])
     assert.equal((await request('POST', `/v1/teams/${team.id}/rotation-groups`, { name: 'X', unit: 'week', changeWeekday: 7, startDate: '2027-01-04', userIds: [anna.id] }, admin)).statusCode, 400)
@@ -601,6 +601,14 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const check = ok(await request('POST', `/v1/teams/${team.id}/tasks`, {
       name: 'Kasse prüfen', weekdays: 127, validFrom: '2026-01-05', onHoliday: 'run', target: 'shift', shiftId: frueh.id, requiresConfirmation: true,
     }, admin), 201)
+    // Reihenfolge: neue Aufgaben ans Ende, per Drag & Drop änderbar, überall gleich
+    const dayOrder = async () => ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-04`, undefined, admin)).tasks.map((t: any) => t.name)
+    assert.deepEqual(await dayOrder(), ['Post holen', 'Kasse prüfen'])
+    const reordered = ok(await request('PUT', `/v1/teams/${team.id}/tasks/order`, { taskIds: [check.id, task.id] }, admin))
+    assert.deepEqual(reordered.map((t: any) => t.name), ['Kasse prüfen', 'Post holen'])
+    assert.deepEqual(await dayOrder(), ['Kasse prüfen', 'Post holen'])
+    assert.equal((await request('PUT', `/v1/teams/${team.id}/tasks/order`, { taskIds: [task.id] }, anna.token)).statusCode, 403)
+    assert.equal((await request('PUT', `/v1/teams/${team.id}/tasks/order`, { taskIds: ['00000000-0000-4000-8000-000000000000'] }, admin)).statusCode, 400)
     const due = ok(await request('GET', `/v1/teams/${team.id}/tasks/unconfirmed?days=60`, undefined, admin)).filter((t: any) => t.taskId === check.id)
     assert.ok(due.length > 30)
     assert.equal(due[0].userId, ben.id)

@@ -35,7 +35,7 @@ export function toTask(r: TaskRow): Task & { description: string | null } {
 }
 
 export async function loadTasks(db: Db, teamId: string): Promise<TaskRow[]> {
-  return (await db.query<TaskRow>(`${SELECT} WHERE team_id = $1 ORDER BY lower(name)`, [teamId])).rows
+  return (await db.query<TaskRow>(`${SELECT} WHERE team_id = $1 ORDER BY sort, lower(name)`, [teamId])).rows
 }
 
 export type PlannedTask = TaskEntry & { name: string; requiresConfirmation: boolean; done: boolean; doneBy: string | null }
@@ -134,12 +134,28 @@ export async function taskRoutes(app: FastifyInstance): Promise<void> {
     const { team } = await teamAccess(db, actor, v.idParam(request.params.id), 'admin')
     const f = await fields(db, team.id, v.body(request.body), undefined)
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO tasks (team_id, ${COLUMNS.join(', ')}) VALUES ($1, ${COLUMNS.map((_, i) => `$${i + 2}`).join(', ')}) RETURNING id`,
+      // Neue Aufgaben kommen ans Ende der Reihenfolge
+      `INSERT INTO tasks (team_id, ${COLUMNS.join(', ')}, sort) VALUES ($1, ${COLUMNS.map((_, i) => `$${i + 2}`).join(', ')},
+         (SELECT coalesce(max(sort), 0) + 1 FROM tasks WHERE team_id = $1)) RETURNING id`,
       [team.id, ...COLUMNS.map((c) => f[c])],
     )
     const row = (await db.query<TaskRow>(`${SELECT} WHERE id = $1`, [rows[0]!.id])).rows[0]!
     await audit(db, { organizationId: team.organization_id, actorId: actor.userId, action: 'create', entity: 'task', entityId: row.id, data: { name: row.name } })
     return reply.code(201).send(toTask(row))
+  })
+
+  /** Reihenfolge der Aufgaben festlegen; so erscheinen sie überall */
+  app.put<{ Params: { id: string } }>('/v1/teams/:id/tasks/order', async (request) => {
+    const actor = await app.actor(request)
+    const { team } = await teamAccess(db, actor, v.idParam(request.params.id), 'admin')
+    const ids = v.body(request.body).taskIds
+    if (!Array.isArray(ids) || ids.length > 500 || ids.some((id) => typeof id !== 'string')) throw problems.invalidInput('Feld "taskIds" muss eine Liste von IDs sein.')
+    const list = (ids as string[]).map((id) => v.idParam(id))
+    const known = (await db.query('SELECT id FROM tasks WHERE team_id = $1 AND id = ANY ($2::uuid[])', [team.id, list])).rows.length
+    if (known !== new Set(list).size) throw problems.invalidInput('Unbekannte Aufgabe in der Liste.')
+    await db.query('UPDATE tasks SET sort = o.i, updated_at = now() FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, i) WHERE tasks.id = o.id', [list])
+    await audit(db, { organizationId: team.organization_id, actorId: actor.userId, action: 'update', entity: 'task_order', entityId: team.id, data: { taskIds: list } })
+    return (await loadTasks(db, team.id)).map(toTask)
   })
 
   app.patch<{ Params: { id: string } }>('/v1/tasks/:id', async (request) => {
