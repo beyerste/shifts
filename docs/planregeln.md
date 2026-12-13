@@ -30,6 +30,8 @@ Bei *n* Tagen bzw. Wochen pro Person wechselt die Person nach *n* Einsatztagen b
 
 **Feiertage, Urlaub und Krankheit halten die Rotation nicht an.** Die Zählung läuft weiter, als gäbe es sie nicht. So bleibt der Plan vorhersehbar, und für Feiertagsschichten mit „andere Schicht“ lässt sich bestimmen, wer an einem Feiertag regulär dran gewesen wäre.
 
+**Versatz:** Nutzen mehrere Schichten dieselbe Rotation, ergibt sich der Versatz jeder Schicht aus der Reihenfolge der Schichten, die der Team-Admin per Drag & Drop festlegt: die oberste Schicht der Rotation hat Versatz 0, die nächste 1 und so weiter. Gezählt werden nur normale Schichten derselben Rotation, die an dem Tag gelten. Ohne festgelegte Reihenfolge gilt die Anfangszeit. Die Reihenfolge gilt auch für die Anzeige im Plan.
+
 **Richtung:** Jede Rotation läuft vorwärts (A, B, C, A …, Standard) oder rückwärts (A, C, B, A …) durch ihre Reihenfolge. Bei mehreren Schichten mit Versatz entscheidet die Richtung, wohin eine Person wechselt: vorwärts geht es von Versatz 0 zu 1 zu 2, also hat z. B. wer Frühdienst (Versatz 0) hatte, am nächsten Einsatztag Spätdienst (Versatz 1); rückwärts geht es von 2 zu 1 zu 0, also von Spät- zu Frühdienst. Die Richtung lässt sich später ändern und gilt dann für den ganzen Plan der Rotation.
 
 Position = (Startposition ± gezählte Einsatztage bzw. Wochen seit Start ÷ *n*, abgerundet, − Versatz der Schicht) mod Anzahl Personen; ± ist + bei vorwärts und − bei rückwärts.
