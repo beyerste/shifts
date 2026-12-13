@@ -441,7 +441,7 @@
   "task.later": "(erst am Tag selbst)",
   "task.none": "Noch keine Aufgaben.",
   "task.open": "offen",
-  "task.orderHint": "Die Aufgabe geht der Reihe nach an diese Schichten, an jedem fälligen Tag an die nächste.",
+  "task.orderHint": "Die Reihenfolge lässt sich per Drag & Drop oder mit den Pfeilen ändern. In dieser Reihenfolge erscheinen die Aufgaben überall.",
   "task.reassigned": "Vertretung",
   "task.requiresConfirmation": "Muss als erledigt abgehakt werden",
   "task.rotationHint": "Wechselt an jedem Tag, an dem die Aufgabe fällig ist.",
