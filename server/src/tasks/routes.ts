@@ -22,15 +22,18 @@ export type TaskRow = {
   shift_id: string | null
   rotation_group_id: string | null
   shift_ids: string[]
+  start_time: string | null
+  end_time: string | null
 }
 
 const SELECT = `SELECT id, team_id, name, description, weekdays, valid_from::text, valid_to::text, on_holiday, requires_confirmation,
-  target, shift_id, rotation_group_id, shift_ids FROM tasks`
+  target, shift_id, rotation_group_id, shift_ids, to_char(start_time, 'HH24:MI') AS start_time, to_char(end_time, 'HH24:MI') AS end_time FROM tasks`
 
-export function toTask(r: TaskRow): Task & { description: string | null } {
+export function toTask(r: TaskRow): Task & { description: string | null; startTime: string | null; endTime: string | null } {
   return {
     id: r.id, name: r.name, description: r.description, weekdays: r.weekdays, validFrom: r.valid_from, validTo: r.valid_to, onHoliday: r.on_holiday,
     requiresConfirmation: r.requires_confirmation, target: r.target, shiftId: r.shift_id, rotationGroupId: r.rotation_group_id, shiftIds: r.shift_ids,
+    startTime: r.start_time, endTime: r.end_time,
   }
 }
 
@@ -38,7 +41,14 @@ export async function loadTasks(db: Db, teamId: string): Promise<TaskRow[]> {
   return (await db.query<TaskRow>(`${SELECT} WHERE team_id = $1 ORDER BY sort, lower(name)`, [teamId])).rows
 }
 
-export type PlannedTask = TaskEntry & { name: string; requiresConfirmation: boolean; done: boolean; doneBy: string | null }
+export type PlannedTask = TaskEntry & {
+  name: string
+  requiresConfirmation: boolean
+  startTime: string | null
+  endTime: string | null
+  done: boolean
+  doneBy: string | null
+}
 
 /** Aufgaben eines Teams mit Zuständigen und Erledigt-Stand für einen Zeitraum */
 export async function teamTasks(db: Db, team: TeamRow, from: string, to: string): Promise<PlannedTask[]> {
@@ -59,7 +69,7 @@ export async function teamTasks(db: Db, team: TeamRow, from: string, to: string)
   return entries.map((e) => {
     const row = byId.get(e.taskId)!
     const key = `${e.taskId}|${e.date}`
-    return { ...e, name: row.name, requiresConfirmation: row.requires_confirmation, done: done.has(key), doneBy: done.get(key) ?? null }
+    return { ...e, name: row.name, requiresConfirmation: row.requires_confirmation, startTime: row.start_time, endTime: row.end_time, done: done.has(key), doneBy: done.get(key) ?? null }
   })
 }
 
@@ -68,7 +78,7 @@ type Fields = Omit<TaskRow, 'id' | 'team_id'>
 async function fields(db: Db, teamId: string, input: v.Obj, base: Fields | undefined): Promise<Fields> {
   const f: Fields = base
     ? { ...base }
-    : { name: '', description: null, weekdays: 31, valid_from: '', valid_to: null, on_holiday: 'skip', requires_confirmation: false, target: 'rotation', shift_id: null, rotation_group_id: null, shift_ids: [] }
+    : { name: '', description: null, weekdays: 31, valid_from: '', valid_to: null, on_holiday: 'skip', requires_confirmation: false, target: 'rotation', shift_id: null, rotation_group_id: null, shift_ids: [], start_time: null, end_time: null }
   const name = v.name(input, 'name', 100, !!base)
   if (name !== undefined) f.name = name
   if (input.description !== undefined) f.description = input.description === null ? null : (v.string(input, 'description', { max: 1000, optional: true }) || null)
@@ -88,6 +98,9 @@ async function fields(db: Db, teamId: string, input: v.Obj, base: Fields | undef
     }
     f.shift_ids = input.shiftIds as string[]
   }
+  if (input.startTime !== undefined) f.start_time = input.startTime === null ? null : v.time(input, 'startTime')!
+  if (input.endTime !== undefined) f.end_time = input.endTime === null ? null : v.time(input, 'endTime')!
+  if ((f.start_time === null) !== (f.end_time === null)) throw problems.invalidInput('Bitte Anfangs- und Endzeit angeben oder beide leer lassen.')
   if (!f.valid_from) throw problems.invalidInput('Feld "validFrom" fehlt.')
   if (f.valid_to && f.valid_to < f.valid_from) throw problems.invalidInput('„Gültig bis“ liegt vor „gültig ab“.')
   // Nur die Angaben behalten, die zur Zuordnung passen
@@ -112,7 +125,7 @@ async function fields(db: Db, teamId: string, input: v.Obj, base: Fields | undef
   return f
 }
 
-const COLUMNS: (keyof Fields)[] = ['name', 'description', 'weekdays', 'valid_from', 'valid_to', 'on_holiday', 'requires_confirmation', 'target', 'shift_id', 'rotation_group_id', 'shift_ids']
+const COLUMNS: (keyof Fields)[] = ['name', 'description', 'weekdays', 'valid_from', 'valid_to', 'on_holiday', 'requires_confirmation', 'target', 'shift_id', 'rotation_group_id', 'shift_ids', 'start_time', 'end_time']
 
 async function taskAccess(db: Db, actor: Actor, id: string, need: 'view' | 'admin') {
   const row = (await db.query<TaskRow>(`${SELECT} WHERE id = $1`, [id])).rows[0]

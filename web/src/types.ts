@@ -157,6 +157,8 @@ export type Task = {
   shiftId: string | null
   rotationGroupId: string | null
   shiftIds: string[]
+  startTime: string | null
+  endTime: string | null
 }
 
 export type PlannedTask = {
@@ -169,6 +171,8 @@ export type PlannedTask = {
   shiftId?: string
   name: string
   requiresConfirmation: boolean
+  startTime: string | null
+  endTime: string | null
   done: boolean
   doneBy: string | null
 }

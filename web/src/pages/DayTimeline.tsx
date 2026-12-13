@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { addDays, timeOf } from '../dates'
 import { useI18n } from '../i18n'
-import type { Entry, TeamPlan } from '../types'
+import type { Entry, PlannedTask, TeamPlan } from '../types'
 
 const DAY_MINUTES = 24 * 60
 
@@ -29,6 +29,37 @@ function useNow(timezone: string): { date: string; minutes: number } {
   return now
 }
 
+const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
+
+type TimedTask = { task: PlannedTask; start: number; end: number; lane: number }
+
+/** Ungefähre Breite der Beschriftung in Minuten auf dem Zeitstrahl (der Text darf über das Ende hinausragen) */
+const LABEL_MINUTES_PER_CHAR = 17
+
+/** Aufgaben mit Zeiten auf Spuren verteilen, damit sich überlappende nicht verdecken */
+function inLanes(tasks: PlannedTask[], withPerson = false, names?: Map<string, string>): { items: TimedTask[]; lanes: number } {
+  const items: TimedTask[] = []
+  const laneEnds: number[] = []
+  const timed = tasks
+    .map((task) => {
+      const start = toMinutes(task.startTime!)
+      let end = toMinutes(task.endTime!)
+      if (end <= start) end += DAY_MINUTES
+      return { task, start, end }
+    })
+    .sort((a, b) => a.start - b.start)
+  for (const x of timed) {
+    let lane = laneEnds.findIndex((end) => end <= x.start)
+    if (lane < 0) lane = laneEnds.length
+    const chars = x.task.name.length + (withPerson && x.task.userId ? (names?.get(x.task.userId)?.length ?? 1) + 3 : 0) + 2
+    laneEnds[lane] = Math.max(x.end, x.start + chars * LABEL_MINUTES_PER_CHAR)
+    items.push({ ...x, lane })
+  }
+  return { items, lanes: laneEnds.length }
+}
+
+const LANE_REM = 1.4
+
 const pct = (minutes: number) => `${(Math.min(Math.max(minutes, 0), DAY_MINUTES) / DAY_MINUTES) * 100}%`
 
 export type DayTimelineProps = {
@@ -49,11 +80,43 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
   const yesterday = addDays(day, -1)
   // Einsätze dieses Tages und Nachtdienste vom Vortag, die in den Tag hineinreichen
   const visible = plan.entries.filter((e) => e.date === day || (e.date === yesterday && minutesFrom(e.end, day) > 0))
-  const rows = plan.shifts.map((s) => ({ shift: s, entries: visible.filter((e) => e.shiftId === s.id) })).filter((r) => r.entries.length)
+  const shiftRows = plan.shifts.map((s) => ({ shift: s, entries: visible.filter((e) => e.shiftId === s.id) })).filter((r) => r.entries.length)
   const hours = Array.from({ length: 13 }, (_, i) => i * 2)
   const showNow = now.date === day
 
-  if (!rows.length) return <p className="muted">{t('plan.emptyDay')}</p>
+  // Aufgaben mit Zeiten erscheinen in der Zeile der Schicht, die die zuständige Person an dem Tag hat
+  const timedTasks = (plan.tasks ?? []).filter((x) => x.date === day && x.startTime && x.endTime)
+  const tasksByShift = new Map<string, PlannedTask[]>()
+  const otherTasks: PlannedTask[] = []
+  for (const x of timedTasks) {
+    const own = x.userId ? visible.find((e) => e.userId === x.userId && e.date === day) ?? visible.find((e) => e.userId === x.userId) : undefined
+    if (own && shiftRows.some((r) => r.shift.id === own.shiftId)) tasksByShift.set(own.shiftId, [...(tasksByShift.get(own.shiftId) ?? []), x])
+    else otherTasks.push(x)
+  }
+
+  if (!shiftRows.length && !otherTasks.length) return <p className="muted">{t('plan.emptyDay')}</p>
+
+  const chips = (tasks: PlannedTask[], withPerson: boolean) => {
+    const { items } = inLanes(tasks, withPerson, names)
+    return items.map(({ task, start, end, lane }) => {
+      const person = task.userId ? names.get(task.userId) ?? '?' : t('task.open')
+      const label = `${task.name}${withPerson ? ` · ${person}` : ''}${task.done ? ' ✓' : ''}`
+      const title = `${task.name}: ${person}, ${task.startTime}–${task.endTime}${task.done ? ` · ${t('task.done')}` : ''}`
+      const color = task.userId ? colors.get(task.userId) : undefined
+      const style: CSSProperties = {
+        left: pct(start),
+        width: `calc(${pct(end)} - ${pct(start)})`,
+        bottom: `${0.25 + lane * LANE_REM}rem`,
+        ...(color ? { borderLeftColor: color } : {}),
+      }
+      return (
+        <div key={task.taskId} className={`timeline-task${task.userId ? '' : ' open'}${task.done ? ' done' : ''}`} style={style} title={title}>
+          <span className="timeline-task-label">{label}</span>
+        </div>
+      )
+    })
+  }
+  const rowStyle = (lanes: number): CSSProperties | undefined => (lanes ? { minHeight: `${2.6 + lanes * LANE_REM}rem` } : undefined)
 
   return (
     <div className="timeline" role="table" aria-label={t('plan.day')}>
@@ -77,11 +140,13 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
           ) : null}
         </div>
       </div>
-      {rows.map(({ shift, entries }) => {
+      {shiftRows.map(({ shift, entries }) => {
         // Zeiten der Schicht an diesem Tag (können je Wochentag abweichen)
         const own = entries.find((e) => e.date === day) ?? entries[0]!
+        const rowTasks = tasksByShift.get(shift.id) ?? []
+        const lanes = inLanes(rowTasks, false, names).lanes
         return (
-        <div key={shift.id} className="timeline-row" role="row">
+        <div key={shift.id} className="timeline-row" role="row" style={rowStyle(lanes)}>
           <div className="timeline-label" role="rowheader">
             <span className="dot" style={{ background: shift.color }} aria-hidden="true" />
             <span className="timeline-name">
@@ -116,6 +181,8 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
                 left: pct(start),
                 width: `calc(${pct(end)} - ${pct(start)})`,
                 ...(color ? { background: `color-mix(in srgb, ${color} 30%, white)`, borderLeftColor: color } : {}),
+                // Unter dem Balken Platz für die Aufgaben lassen
+                ...(lanes ? { bottom: `${0.3 + lanes * LANE_REM}rem` } : {}),
               }
               // Zeiten stehen links unter dem Schichtnamen und im Tooltip
               const text = <strong>{label}</strong>
@@ -130,10 +197,22 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
                 </div>
               )
             })}
+            {chips(rowTasks, false)}
           </div>
         </div>
         )
       })}
+      {otherTasks.length ? (
+        <div className="timeline-row" role="row" style={{ minHeight: `${0.6 + inLanes(otherTasks, true, names).lanes * LANE_REM}rem` }}>
+          <div className="timeline-label" role="rowheader">
+            {t('plan.otherTasks')}
+          </div>
+          <div className="timeline-track" role="cell">
+            {showNow ? <span className="timeline-now" style={{ left: pct(now.minutes) }} aria-hidden="true" /> : null}
+            {chips(otherTasks, true)}
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

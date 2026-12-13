@@ -624,6 +624,15 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
 
     // Ändern, beenden, löschen; Schicht ab Stichtag geändert: Aufgabe hängt an der neuen Fassung
     assert.equal(ok(await request('PATCH', `/v1/tasks/${task.id}`, { requiresConfirmation: true }, admin)).requiresConfirmation, true)
+    // Optionale Zeiten: beide oder keine, im Plan mit dabei
+    assert.equal((await request('PATCH', `/v1/tasks/${check.id}`, { startTime: '09:00' }, admin)).statusCode, 400)
+    assert.equal((await request('PATCH', `/v1/tasks/${check.id}`, { startTime: '9 Uhr', endTime: '10:00' }, admin)).statusCode, 400)
+    const timed = ok(await request('PATCH', `/v1/tasks/${check.id}`, { startTime: '09:00', endTime: '09:30' }, admin))
+    assert.deepEqual([timed.startTime, timed.endTime], ['09:00', '09:30'])
+    const planned = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-04`, undefined, admin)).tasks
+    assert.deepEqual(planned.map((t: any) => [t.name, t.startTime, t.endTime]), [['Kasse prüfen', '09:00', '09:30'], ['Post holen', null, null]])
+    const cleared = ok(await request('PATCH', `/v1/tasks/${check.id}`, { startTime: null, endTime: null }, admin))
+    assert.deepEqual([cleared.startTime, cleared.endTime], [null, null])
     const changed = ok(await request('PATCH', `/v1/shifts/${frueh.id}`, { startTime: '07:00', effectiveFrom: '2027-02-01' }, admin))
     assert.equal(ok(await request('GET', `/v1/teams/${team.id}/tasks`, undefined, anna.token)).find((t: any) => t.id === check.id).shiftId, changed.id)
     assert.equal((await request('DELETE', `/v1/tasks/${task.id}?from=2027-01-06`, undefined, admin)).statusCode, 204)
