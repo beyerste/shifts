@@ -317,7 +317,7 @@
   "rotation.direction": "Direction",
   "rotation.direction.backward": "Backward: offset 2 → 1 → 0",
   "rotation.direction.forward": "Forward: offset 0 → 1 → 2",
-  "rotation.directionHint": "Forward moves a person from the shift with offset 0 to the ones with 1 and 2, e.g. early → late → night. Backward the other way round.",
+  "rotation.directionHint": "At the start the first shift gets the first person, the second shift the second, and so on. Forward then moves each person down the shift list (e.g. early → late → night), backward up. With a single shift: forward A, B, C.",
   "rotation.directionHintEdit": "A change applies to the whole plan of this rotation, including the past.",
   "rotation.every.day": "Changes every {n} shift days",
   "rotation.every.holiday": "Changes every {n} public holidays",

@@ -317,7 +317,7 @@
   "rotation.direction": "Richtung",
   "rotation.direction.backward": "Rückwärts: Versatz 2 → 1 → 0",
   "rotation.direction.forward": "Vorwärts: Versatz 0 → 1 → 2",
-  "rotation.directionHint": "Vorwärts wechselt eine Person von der Schicht mit Versatz 0 zu der mit 1 und 2, z. B. Früh → Spät → Nacht. Rückwärts andersherum.",
+  "rotation.directionHint": "Am Start bekommt die erste Schicht die erste Person, die zweite die zweite usw. Vorwärts wechselt danach jede Person von Schicht zu Schicht nach unten (z. B. Früh → Spät → Nacht), rückwärts nach oben. Bei nur einer Schicht: vorwärts A, B, C.",
   "rotation.directionHintEdit": "Eine Änderung gilt für den ganzen Plan dieser Rotation, auch rückwirkend.",
   "rotation.every.day": "Wechsel alle {n} Schichttage",
   "rotation.every.holiday": "Wechsel alle {n} Feiertage",
