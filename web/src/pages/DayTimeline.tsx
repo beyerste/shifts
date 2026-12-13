@@ -109,7 +109,8 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
               }
               const text = (
                 <>
-                  <strong>{label}</strong> <span className="small">{timeOf(e.start)}–{timeOf(e.end)}</span>
+                  <strong>{label}</strong>
+                  <span className="small">{timeOf(e.start)}–{timeOf(e.end)}</span>
                 </>
               )
               const title = `${shift.name}: ${label}, ${timeOf(e.start)}–${timeOf(e.end)}${e.reason ? ` · ${t(`plan.reason.${e.reason}`)}` : ''}`
