@@ -502,6 +502,16 @@ function RotationDialog(props: { team: Team; members: Member[]; group?: Rotation
     next.splice(i + dir, 0, x!)
     setOrder(next)
   }
+  const [dragIndex, setDragIndex] = useState<number>()
+  const [overIndex, setOverIndex] = useState<number>()
+  /** Gezogene Person an die Stelle `to` setzen */
+  const dropAt = (to: number) => {
+    if (dragIndex === undefined || dragIndex === to) return
+    const next = [...order]
+    const [x] = next.splice(dragIndex, 1)
+    next.splice(to, 0, x!)
+    setOrder(next)
+  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void action.run(async () => {
@@ -562,7 +572,34 @@ function RotationDialog(props: { team: Team; members: Member[]; group?: Rotation
           <span className="field-label">{t('rotation.order')}</span>
           <ol className="order">
             {order.map((id, i) => (
-              <li key={id} className="row">
+              <li
+                key={id}
+                className={`row${dragIndex === i ? ' dragging' : ''}${overIndex === i && dragIndex !== i ? ' drop-target' : ''}`}
+                draggable
+                onDragStart={(e) => {
+                  setDragIndex(i)
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData('text/plain', id)
+                }}
+                onDragOver={(e) => {
+                  if (dragIndex === undefined) return
+                  e.preventDefault()
+                  setOverIndex(i)
+                }}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  dropAt(i)
+                  setDragIndex(undefined)
+                  setOverIndex(undefined)
+                }}
+                onDragEnd={() => {
+                  setDragIndex(undefined)
+                  setOverIndex(undefined)
+                }}
+              >
+                <span className="drag-handle" aria-hidden="true" title={t('shift.dragHint')}>
+                  ⠿
+                </span>
                 <span className="grow">{name_(id)}</span>
                 <button type="button" className="icon" aria-label={t('common.up')} disabled={i === 0} onClick={() => move(i, -1)}>
                   ↑
