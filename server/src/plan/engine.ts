@@ -140,11 +140,11 @@ export function createPlanner(rules: TeamRules) {
   /** Reihenfolge der Schichten: manuelle Sortierung, bei Gleichstand Anfangszeit und Name */
   const byOrder = (a: Shift, b: Shift) => (a.sort ?? 0) - (b.sort ?? 0) || a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name, 'de')
   /** Versatz einer Schicht: ihre Stelle unter den Schichten derselben Rotation, die an diesem Tag gelten */
-  const rotationOffsetOf = (shift: Shift, date: IsoDate): number =>
+  const rotationShiftsOn = (groupId: string | null, date: IsoDate) =>
     rules.shifts
-      .filter((s) => s.kind === 'regular' && s.assignment === 'rotation' && s.rotationGroupId === shift.rotationGroupId && s.validFrom <= date && (!s.validTo || s.validTo >= date))
+      .filter((s) => s.kind === 'regular' && s.assignment === 'rotation' && s.rotationGroupId === groupId && s.validFrom <= date && (!s.validTo || s.validTo >= date))
       .sort(byOrder)
-      .findIndex((s) => s.id === shift.id)
+  const rotationOffsetOf = (shift: Shift, date: IsoDate): number => rotationShiftsOn(shift.rotationGroupId, date).findIndex((s) => s.id === shift.id)
 
   const holidaysOfYear = (y: number) => {
     let m = holidayYears.get(y)
@@ -199,8 +199,17 @@ export function createPlanner(rules: TeamRules) {
     return Math.floor(k / group.length)
   }
 
-  /** +1 vorwärts, -1 rückwärts durch die Reihenfolge */
-  const step = (group: RotationGroup) => (group.direction === 'backward' ? -1 : 1)
+  /**
+   * Schritt durch die Personenliste je Periode. Am Start bekommt die n-te Schicht der Rotation die n-te Person.
+   * Mehrere Schichten: vorwärts wandert jede Person von Schicht zu Schicht (Versatz 0 → 1 → 2), dafür rückt die Liste
+   * je Periode um eins zurück; rückwärts von 2 → 1 → 0. Eine Schicht: vorwärts A, B, C; rückwärts A, C, B.
+   */
+  const step = (group: RotationGroup, shift: Shift, date: IsoDate) => {
+    const sign = group.direction === 'backward' ? -1 : 1
+    // Nutzt nur eine Schicht die Rotation, ist die Personenliste einfach die Reihenfolge: vorwärts A, B, C
+    const several = shift.kind === 'regular' && rotationShiftsOn(group.id, date).length > 1
+    return several ? -sign : sign
+  }
   const mod = (a: number, n: number) => ((a % n) + n) % n
 
   /** Startposition eines Abschnitts: weiter mit der Person nach der zuletzt eingeteilten (planregeln.md, Abschnitt 2) */
@@ -215,7 +224,7 @@ export function createPlanner(rules: TeamRules) {
     const last = lastCountedDay(group, shift, prev.validFrom, seg.validFrom)
     if (last) {
       const n = prev.userIds.length
-      const d = step(group)
+      const d = step(group, shift, last)
       const lastPos = mod(startPos(group, shift, index - 1) + d * periods(group, shift, prev.validFrom, last), n)
       const lastUser = prev.userIds[lastPos]!
       if (seg.userIds.includes(lastUser)) {
@@ -242,8 +251,7 @@ export function createPlanner(rules: TeamRules) {
     if (index < 0) return null
     const seg = group.segments[index]!
     const n = seg.userIds.length
-    // Der Versatz zählt rückwärts: so wechselt eine Person vorwärts von Versatz 0 zu 1 zu 2 (z. B. Früh → Spät → Nacht)
-    const pos = mod(startPos(group, shift, index) + step(group) * periods(group, shift, seg.validFrom, date) - offset, n)
+    const pos = mod(startPos(group, shift, index) + step(group, shift, date) * periods(group, shift, seg.validFrom, date) + offset, n)
     return seg.userIds[pos] ?? null
   }
 
@@ -361,7 +369,7 @@ export function createPlanner(rules: TeamRules) {
             const at = seg.userIds.indexOf(planned)
             userId = null
             for (let j = 1; j < seg.userIds.length; j++) {
-              const next = seg.userIds[mod(at + step(group!) * j, seg.userIds.length)]!
+              const next = seg.userIds[mod(at + j, seg.userIds.length)]!
               if (!absenceOf(next, date)) {
                 userId = next
                 break

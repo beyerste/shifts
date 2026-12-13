@@ -233,10 +233,10 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
       name: 'Spätdienst', startTime: '14:00', endTime: '22:00', weekdays: 31, validFrom: '2027-01-04', assignment: 'rotation', rotationGroupId: group.id,
     }, admin), 201)
     const spaetPlan = async () => ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-12&to=2027-01-12`, undefined, admin)).entries.find((e: any) => e.shiftId === spaet.id).userId
-    assert.equal(await spaetPlan(), clara.id)
+    assert.equal(await spaetPlan(), ben.id)
     const ordered = ok(await request('PUT', `/v1/teams/${team.id}/shifts/order`, { shiftIds: [spaet.id, frueh.id] }, admin))
     assert.deepEqual(ordered.filter((s: any) => s.kind === 'regular').map((s: any) => s.name), ['Spätdienst', 'Frühdienst'])
-    assert.equal(await spaetPlan(), dirk.id)
+    assert.equal(await spaetPlan(), anna.id)
     assert.equal((await request('PUT', `/v1/teams/${team.id}/shifts/order`, { shiftIds: [spaet.id] }, ben.token)).statusCode, 403)
     assert.equal((await request('DELETE', `/v1/shifts/${spaet.id}`, undefined, admin)).statusCode, 204)
 
