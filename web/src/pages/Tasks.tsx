@@ -5,10 +5,10 @@ import { formatDate, todayIso, weekdayNames } from '../dates'
 import { useI18n } from '../i18n'
 import type { Member, PlannedTask, RotationGroup, Shift, Task, Team } from '../types'
 
-type Draft = Omit<Task, 'id' | 'validTo'>
+type Draft = Omit<Task, 'id'>
 
 const NEW_TASK: Draft = {
-  name: '', description: null, weekdays: 31, validFrom: todayIso(), onHoliday: 'skip', requiresConfirmation: false,
+  name: '', description: null, weekdays: 31, validFrom: todayIso(), validTo: null, onHoliday: 'skip', requiresConfirmation: false,
   target: 'rotation', shiftId: null, rotationGroupId: null, shiftIds: [], startTime: null, endTime: null,
 }
 
@@ -307,6 +307,9 @@ function TaskDialog(props: { team: Team; shifts: Shift[]; groups: RotationGroup[
         <Check label={t('task.runsOnHolidays')} checked={d.onHoliday === 'run'} onChange={(v) => set('onHoliday', v ? 'run' : 'skip')} />
         <Field label={t('shift.validFrom')}>
           <input type="date" required value={d.validFrom} onChange={(e) => set('validFrom', e.target.value)} />
+        </Field>
+        <Field label={t('shift.validTo')} hint={t('task.validToHint')}>
+          <input type="date" min={d.validFrom} value={d.validTo ?? ''} onChange={(e) => set('validTo', e.target.value || null)} />
         </Field>
         <ErrorMessage error={action.error} />
         <div className="actions">

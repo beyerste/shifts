@@ -652,6 +652,11 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const planned = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-04`, undefined, admin)).tasks
     assert.deepEqual(planned.map((t: any) => [t.name, t.startTime, t.endTime]), [['Kasse prüfen', '09:00', '09:30'], ['Post holen', null, null]])
     const cleared = ok(await request('PATCH', `/v1/tasks/${check.id}`, { startTime: null, endTime: null }, admin))
+    // Ablaufdatum: danach nicht mehr fällig
+    assert.equal(ok(await request('PATCH', `/v1/tasks/${check.id}`, { validTo: '2027-01-04' }, admin)).validTo, '2027-01-04')
+    const ended = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-05`, undefined, admin)).tasks.filter((t: any) => t.taskId === check.id)
+    assert.deepEqual(ended.map((t: any) => t.date), ['2027-01-04'])
+    assert.equal(ok(await request('PATCH', `/v1/tasks/${check.id}`, { validTo: null }, admin)).validTo, null)
     assert.deepEqual([cleared.startTime, cleared.endTime], [null, null])
     const changed = ok(await request('PATCH', `/v1/shifts/${frueh.id}`, { startTime: '07:00', effectiveFrom: '2027-02-01' }, admin))
     assert.equal(ok(await request('GET', `/v1/teams/${team.id}/tasks`, undefined, anna.token)).find((t: any) => t.id === check.id).shiftId, changed.id)

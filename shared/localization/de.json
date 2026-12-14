@@ -462,6 +462,7 @@
   "task.title": "Aufgaben",
   "task.unconfirmed": "Noch nicht abgehakt",
   "task.unconfirmedHint": "Aufgaben mit Haken aus den letzten 14 Tagen, die noch niemand als erledigt markiert hat.",
+  "task.validToHint": "Letzter Tag, an dem die Aufgabe fällig ist. Leer = unbegrenzt.",
   "team.delete": "Team löschen",
   "team.deleteConfirm": "Team „{name}“ mit allen Schichten und dem Plan löschen?",
   "team.holidayMode": "Umgang mit Feiertagen",
