@@ -305,10 +305,10 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
             ) : null}
             <fieldset className="stack">
               <legend>{t('shift.assignment')}</legend>
-              {(holiday ? (['shift', 'rotation', 'fixed', 'none'] as const) : (['fixed', 'rotation', 'none'] as const)).map((a) => (
+              {(holiday ? (['shift', 'rotation', 'fixed', 'none'] as const) : (['fixed', 'rotation', 'shift', 'none'] as const)).map((a) => (
                 <label key={a} className="radio">
                   <input type="radio" name="assignment" checked={d.assignment === a} onChange={() => set('assignment', a)} />
-                  <span>{t(`assignment.${a}`)}</span>
+                  <span>{t(!holiday && a === 'shift' ? 'assignment.shared' : `assignment.${a}`)}</span>
                 </label>
               ))}
             </fieldset>
@@ -339,10 +339,10 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
               </div>
             ) : null}
             {d.assignment === 'shift' ? (
-              <Field label={t('shift.source')} hint={t('shift.sourceHint')}>
+              <Field label={t('shift.source')} hint={t(holiday ? 'shift.sourceHint' : 'shift.sharedHint')}>
                 <select required value={d.sourceShiftId ?? ''} onChange={(e) => set('sourceShiftId', e.target.value || null)}>
                   <option value="">{t('common.choose')}</option>
-                  {props.shifts.map((s) => (
+                  {props.shifts.filter((s) => s.id !== props.shift?.id).map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>

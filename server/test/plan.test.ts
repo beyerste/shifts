@@ -389,6 +389,43 @@ describe('5. Abwesenheit und Vertretung', () => {
   })
 })
 
+describe('Schicht teilen', () => {
+  test('Schicht B macht, wer Schicht A hat, auch nach Vertretung', () => {
+    const shifts = [
+      shift({ id: 'frueh' }),
+      shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', sort: 1 }),
+      shift({ id: 'post', startTime: '09:00', endTime: '09:30', sort: 2, assignment: 'shift', rotationGroupId: null, sourceShiftId: 'spaet' }),
+    ]
+    const at = (rules: TeamRules, date: string) => {
+      const entries = createPlanner(rules).plan(date, date).entries
+      return Object.fromEntries(entries.map((e) => [e.shiftId, e.userId]))
+    }
+    for (const date of ['2027-01-04', '2027-01-05', '2027-01-06']) {
+      const day = at(team({ shifts }), date)
+      assert.equal(day.post, day.spaet)
+      assert.ok(day.post)
+    }
+    // Die geteilte Schicht zählt nicht zur Rotation: Früh und Spät bleiben wie ohne sie
+    const without = at(team({ shifts: shifts.slice(0, 2) }), '2027-01-05')
+    const withShared = at(team({ shifts }), '2027-01-05')
+    assert.equal(withShared.frueh, without.frueh)
+    assert.equal(withShared.spaet, without.spaet)
+    // Vertretung in Spät: auch die geteilte Schicht geht an die Vertretung
+    const day = at(team({ shifts }), '2027-01-04')
+    const sick = team({
+      shifts: shifts.map((s) => (s.id === 'spaet' ? { ...s, critical: true } : s)),
+      absences: [{ userId: day.spaet!, from: '2027-01-04', to: '2027-01-04', kind: 'sick' }],
+      overrides: [{ shiftId: 'spaet', date: '2027-01-04', reason: 'cover', userId: day.frueh! }],
+    })
+    assert.equal(at(sick, '2027-01-04').post, day.frueh)
+    // Ohne Vertretung fällt sie mit aus
+    const dropped = createPlanner(team({ shifts, absences: [{ userId: day.spaet!, from: '2027-01-04', to: '2027-01-04', kind: 'sick' }] })).plan('2027-01-04', '2027-01-04').entries
+    const post = dropped.find((e) => e.shiftId === 'post')!
+    assert.equal(post.userId, null)
+    assert.equal(post.status, 'dropped')
+  })
+})
+
 describe('6. Aufgaben', () => {
   const post = (over: Partial<Task> = {}): Task => ({
     id: 'post', name: 'Post holen', weekdays: MO_FR, validFrom: '2027-01-04', validTo: null, onHoliday: 'skip', requiresConfirmation: false,
