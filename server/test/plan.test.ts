@@ -442,6 +442,17 @@ describe('6. Aufgaben', () => {
     const [t2] = back.tasks([post({ target: 'shift', shiftId: 'spaet', rotationGroupId: null })], e2, '2027-01-04', '2027-01-04')
     assert.equal(t2!.userId, e2.find((e) => e.shiftId === 'frueh')!.userId)
   })
+  test('Schicht findet an dem Tag nicht statt: Aufgabe geht an die nächste besetzte Schicht', () => {
+    // Früh nur Mo–Do; Fr 8.1. hat die Aufgabe, wer Spät hat
+    const rules = team({ shifts: [shift({ id: 'frueh', weekdays: 15 }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', sort: 1 })] })
+    const planner = createPlanner(rules)
+    const entries = planner.plan('2027-01-08', '2027-01-08').entries
+    assert.equal(entries.some((e) => e.shiftId === 'frueh'), false)
+    const [t] = planner.tasks([post({ target: 'shift_rotation', rotationGroupId: null, shiftIds: ['frueh', 'spaet'], validFrom: '2027-01-08' })], entries, '2027-01-08', '2027-01-08')
+    assert.equal(t!.userId, entries.find((e) => e.shiftId === 'spaet')!.userId)
+    assert.equal(t!.movedToShiftId, 'spaet')
+    assert.equal(t!.reassigned, undefined)
+  })
   test('Rotation über Schichten: Mo Früh, Di Spät, …', () => {
     const rules = team({ shifts: [shift({ id: 'frueh' }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', rotationOffset: 1 })] })
     const task = post({ target: 'shift_rotation', rotationGroupId: null, shiftIds: ['frueh', 'spaet'] })

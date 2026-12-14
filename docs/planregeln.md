@@ -221,7 +221,7 @@ Reihenfolge, in der Ausnahmen angewendet werden: **manuelle Änderung → Tausch
 
 ## 6. Aufgaben
 
-**An eine Schicht gebunden:** Wer den Einsatz hat (nach allen Ausnahmen), hat die Aufgabe. Ist die Schicht an dem Tag unbesetzt (abwesend ohne Vertretung, entfallen oder offen), geht die Aufgabe an die **nächste besetzte Schicht** desselben Tages in der Reihenfolge der Schichtliste, nach der letzten wieder von vorn. Ist keine Schicht besetzt, bleibt sie offen.
+**An eine Schicht gebunden:** Wer den Einsatz hat (nach allen Ausnahmen), hat die Aufgabe. Ist die Schicht an dem Tag unbesetzt (abwesend ohne Vertretung, entfallen oder offen) oder findet sie an dem Wochentag gar nicht statt, geht die Aufgabe an die **nächste besetzte Schicht** desselben Tages, nach der letzten wieder von vorn. „Nächste“ heißt bei „Schichten im Wechsel“ in der Reihenfolge der Aufgabe, sonst in der Reihenfolge der Schichtliste. Ist keine Schicht besetzt, bleibt sie offen.
 
 **Rotation über Personen oder Schichten:** wie Abschnitt 2, gezählt in den Tagen, an denen die Aufgabe fällig ist.
 

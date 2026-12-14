@@ -388,14 +388,17 @@ export function createPlanner(rules: TeamRules) {
           if (!task.shiftIds.length) continue
           shiftId = task.shiftIds[countWeekdays(task.weekdays, task.validFrom, date) % task.shiftIds.length]!
         }
-        const entry = shiftId ? entryOf.get(`${shiftId}|${date}`) : undefined
-        if (!entry) continue
-        // Unbesetzt (auch ohne Vertretung): die nächste besetzte Schicht des Tages in der Reihenfolge der Schichten
-        let holder: Entry | undefined = entry.userId ? entry : undefined
+        if (!shiftId) continue
+        const entry = entryOf.get(`${shiftId}|${date}`)
+        // Unbesetzt (auch ohne Vertretung) oder findet an dem Tag nicht statt:
+        // die nächste besetzte Schicht des Tages in der Reihenfolge der Schichten
+        let holder: Entry | undefined = entry?.userId ? entry : undefined
         if (!holder) {
-          const at = sorted.findIndex((s) => s.id === shiftId)
-          for (let j = 1; j < sorted.length && at >= 0; j++) {
-            const next = entryOf.get(`${sorted[mod(at + j, sorted.length)]!.id}|${date}`)
+          // Bei „Schichten im Wechsel“ in der Reihenfolge der Aufgabe, sonst in der Reihenfolge der Schichtliste
+          const order = task.target === 'shift_rotation' ? task.shiftIds : sorted.map((s) => s.id)
+          const at = order.indexOf(shiftId)
+          for (let j = 1; j < order.length && at >= 0; j++) {
+            const next = entryOf.get(`${order[mod(at + j, order.length)]!}|${date}`)
             if (next?.userId) {
               holder = next
               break
@@ -406,10 +409,10 @@ export function createPlanner(rules: TeamRules) {
           taskId: task.id,
           date,
           userId: holder?.userId ?? null,
-          plannedUserId: entry.plannedUserId,
+          plannedUserId: entry?.plannedUserId ?? null,
           status: holder ? 'assigned' : 'open',
-          ...(task.target === 'shift_rotation' ? { shiftId: shiftId! } : {}),
-          ...(holder && holder !== entry ? { movedToShiftId: holder.shiftId, ...(entry.plannedUserId ? { reassigned: true as const } : {}) } : {}),
+          ...(task.target === 'shift_rotation' ? { shiftId } : {}),
+          ...(holder && holder !== entry ? { movedToShiftId: holder.shiftId, ...(entry?.plannedUserId ? { reassigned: true as const } : {}) } : {}),
         })
       }
     }
