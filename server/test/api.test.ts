@@ -203,6 +203,34 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.equal((await request('DELETE', `/v1/calendar/${own.id}`, undefined, tina.token)).statusCode, 404)
   })
 
+  test('iCal-Abo: privater Link mit den eigenen Schichten', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const max = await joinTeam(org.id, team.id, admin, 'max@muster.de', 'Max')
+    const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10)
+    ok(await request('POST', `/v1/teams/${team.id}/shifts`, { name: 'Früh, Pforte', startTime: '06:00', endTime: '14:00', weekdays: 127, validFrom: since, assignment: 'fixed', userId: max.id }, admin), 201)
+    assert.deepEqual(ok(await request('GET', '/v1/me/ical', undefined, max.token)), { url: null })
+    const { url } = ok(await request('POST', '/v1/me/ical', {}, max.token))
+    assert.match(url, /^https:\/\/shifts\.test\/v1\/ical\/[\w-]+\.ics$/)
+    assert.deepEqual(ok(await request('GET', '/v1/me/ical', undefined, max.token)), { url })
+    const path = new URL(url).pathname
+    const res = await request('GET', path)
+    assert.equal(res.statusCode, 200)
+    assert.match(res.headers['content-type'] as string, /^text\/calendar/)
+    const body = res.body
+    assert.match(body, /^BEGIN:VCALENDAR\r\n/)
+    assert.match(body, /SUMMARY:Früh\\, Pforte \(Leitstelle\)\r\n/)
+    assert.match(body, /DTSTART:\d{8}T\d{6}Z/)
+    // 3 Tage zurück bis 365 Tage voraus, jeden Tag außer an Feiertagen
+    assert.ok((body.match(/BEGIN:VEVENT/g) ?? []).length > 340)
+    // Erneuern macht den alten Link ungültig, Ausschalten auch den neuen
+    const renewed = ok(await request('POST', '/v1/me/ical', {}, max.token)).url
+    assert.notEqual(renewed, url)
+    assert.equal((await request('GET', path)).statusCode, 404)
+    ok(await request('DELETE', '/v1/me/ical', undefined, max.token), 204)
+    assert.equal((await request('GET', new URL(renewed).pathname)).statusCode, 404)
+  })
+
   test('Teams, Rollen und Trennung der Firmen', async () => {
     const { org, admin } = await company()
     const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)

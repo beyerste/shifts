@@ -9,6 +9,7 @@ import { loadActor, type Actor } from './access.ts'
 import { authRoutes } from './auth/routes.ts'
 import { microsoftRoutes, type MicrosoftProvider } from './auth/microsoft.ts'
 import { meRoutes } from './me/routes.ts'
+import { icalRoutes } from './me/ical.ts'
 import { organizationRoutes } from './orgs/routes.ts'
 import { invitationRoutes } from './orgs/invitations.ts'
 import { teamRoutes } from './teams/routes.ts'
@@ -90,6 +91,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(privacyRoutes)
   app.register(microsoftRoutes)
   app.register(meRoutes)
+  app.register(icalRoutes)
   app.register(organizationRoutes)
   app.register(invitationRoutes)
   app.register(teamRoutes)

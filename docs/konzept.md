@@ -200,6 +200,12 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Firmeneinträge legen Firmen-Admins an (Firma → Kalender), Teameinträge die Team-Admins (Team-Verwaltung → Kalender).
 - Die Einträge erscheinen im Team-Plan: in der Tagesansicht unter dem Datum, in Woche und Monat als eigene Zeile „Kalender“ (Klick zeigt die Notiz). Unter „Mein Plan“ erscheinen die Einträge der Firma und aller eigenen Teams.
 
+### Kalender-Abo (iCal)
+
+- Jede Person kann unter „Konto“ einen privaten iCal-Link erstellen. Outlook, Google, Apple und andere Kalender abonnieren ihn und zeigen die eigenen Schichten der letzten 30 und nächsten 365 Tage, mit Team, Vermerk (Vertretung, Tausch, geändert) und Link zum Plan.
+- Der Link enthält einen zufälligen Schlüssel, eine Anmeldung ist nicht nötig. „Neuer Link“ macht den bisherigen ungültig, „Ausschalten“ beendet das Abo.
+- Kalender-Programme holen Änderungen selbst ab, je nach Programm im Abstand von Minuten bis Stunden.
+
 ### Benachrichtigungen
 
 - Jede Nachricht erscheint in der Webseite unter der Glocke. Pro Anlass wählt jede Person, ob sie zusätzlich eine E-Mail bekommt (später auch Push in den Apps). Standard: E-Mail an, Erinnerung an kommende Schichten aus.

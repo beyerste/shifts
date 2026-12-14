@@ -98,6 +98,34 @@ export async function notifyChange(app: FastifyInstance, team: TeamRow, actorId:
   if (before?.userId) await notify(db, { userIds: [before.userId], event: 'plan_changed', data: { ...data, accepted: false }, exceptUserId: actorId })
 }
 
+/** Eigene Einsätze, Aufgaben, Feiertage und Kalender über alle Teams einer Person */
+export async function myPlan(app: FastifyInstance, userId: string, organizationId: string | null, from: string, to: string) {
+  const { db } = app.deps
+  const teams = (await db.query<TeamRow>(
+    'SELECT t.* FROM teams t JOIN team_members m ON m.team_id = t.id WHERE m.user_id = $1 ORDER BY lower(t.name)',
+    [userId],
+  )).rows
+
+  const entries = []
+  const tasks = []
+  const holidays: Record<string, unknown[]> = {}
+  for (const team of teams) {
+    const plan = await teamPlan(app, team, from, to, true)
+    holidays[team.id] = plan.holidays
+    for (const t of plan.tasks) if (t.userId === userId) tasks.push({ ...t, teamId: team.id, teamName: team.name })
+    for (const e of plan.entries) {
+      if (e.userId !== userId && e.plannedUserId !== userId) continue
+      const shift = plan.shifts.find((s) => s.id === e.shiftId)!
+      entries.push({ ...e, teamId: team.id, teamName: team.name, teamColor: team.color, shiftName: shift.name, shiftColor: shift.color })
+    }
+  }
+  entries.sort((a, b) => a.start.localeCompare(b.start))
+  // Stabil nach Datum: innerhalb eines Tages bleibt die Reihenfolge der Aufgaben im Team erhalten
+  tasks.sort((a, b) => a.date.localeCompare(b.date))
+  const calendar = organizationId ? await loadCalendar(db, organizationId, teams.map((t) => t.id), from, to) : []
+  return { from, to, entries, tasks, holidays, calendar, teams: teams.map((t) => ({ id: t.id, name: t.name, color: t.color })) }
+}
+
 export async function planRoutes(app: FastifyInstance): Promise<void> {
   const { db } = app.deps
 
@@ -112,28 +140,7 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Querystring: { from?: string; to?: string } }>('/v1/me/plan', async (request) => {
     const actor = await app.actor(request)
     const { from, to } = range(request.query)
-    const teams = (await db.query<TeamRow>(
-      'SELECT t.* FROM teams t JOIN team_members m ON m.team_id = t.id WHERE m.user_id = $1 ORDER BY lower(t.name)',
-      [actor.userId],
-    )).rows
-    const entries = []
-    const tasks = []
-    const holidays: Record<string, unknown[]> = {}
-    for (const team of teams) {
-      const plan = await teamPlan(app, team, from, to, true)
-      holidays[team.id] = plan.holidays
-      for (const t of plan.tasks) if (t.userId === actor.userId) tasks.push({ ...t, teamId: team.id, teamName: team.name })
-      for (const e of plan.entries) {
-        if (e.userId !== actor.userId && e.plannedUserId !== actor.userId) continue
-        const shift = plan.shifts.find((s) => s.id === e.shiftId)!
-        entries.push({ ...e, teamId: team.id, teamName: team.name, teamColor: team.color, shiftName: shift.name, shiftColor: shift.color })
-      }
-    }
-    entries.sort((a, b) => a.start.localeCompare(b.start))
-    // Stabil nach Datum: innerhalb eines Tages bleibt die Reihenfolge der Aufgaben im Team erhalten
-    tasks.sort((a, b) => a.date.localeCompare(b.date))
-    const calendar = actor.organizationId ? await loadCalendar(db, actor.organizationId, teams.map((t) => t.id), from, to) : []
-    return { from, to, entries, tasks, holidays, calendar, teams: teams.map((t) => ({ id: t.id, name: t.name, color: t.color })) }
+    return myPlan(app, actor.userId, actor.organizationId, from, to)
   })
 
   /** Manuelle Änderung eines Einsatzes durch Team-Admins (userId null = niemand) */
