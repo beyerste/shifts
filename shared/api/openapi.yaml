@@ -668,6 +668,7 @@ components:
         status: { enum: [assigned, open] }
         reassigned: { type: boolean, description: wegen Abwesenheit an eine andere Person gegangen }
         movedToShiftId: { type: string, description: 'Schicht war unbesetzt: Aufgabe ging an diese, die nächste besetzte Schicht' }
+        manual: { type: boolean, description: 'von Team-Admins für diesen Tag manuell zugewiesen (PUT /v1/tasks/{id}/assignments/{date})' }
         shiftId: { type: string }
         requiresConfirmation: { type: boolean }
         startTime: { type: [string, 'null'] }

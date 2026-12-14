@@ -433,6 +433,7 @@
   "system.unblock": "Entsperren",
   "task.add": "Aufgabe anlegen",
   "task.addToOrder": "Schicht anhängen",
+  "task.assignOther": "andere Person",
   "task.byRotation": "im Wechsel: {name}",
   "task.byShift": "mit Schicht {name}",
   "task.byShiftOrder": "Schichten: {names}",
