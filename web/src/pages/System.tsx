@@ -5,7 +5,7 @@ import { formatDate } from '../dates'
 import { useI18n } from '../i18n'
 import { useApp } from '../state'
 import type { Invitation, InviteResult, Organization, OrgUser } from '../types'
-import { HolidayRegionSelect } from './TeamAdmin'
+import { HolidayRegionSelect, InvitationLink } from './TeamAdmin'
 
 /** System-Admins: Firmen anlegen, sperren, löschen und Firmen-Admins einladen */
 export function SystemPage() {
@@ -159,6 +159,7 @@ function AdminsDialog({ org, onClose }: { org: Organization; onClose: () => void
             <span className="grow">
               {i.email} · {t('invite.expires', { date: formatDate(i.expiresAt.slice(0, 10), locale) })}
             </span>
+            <InvitationLink invitation={i} onRenewed={invitations.reload} />
             <button type="button" className="link danger" onClick={() => revoke(i.id)}>
               {t('invite.revoke')}
             </button>

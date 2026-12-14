@@ -64,6 +64,8 @@ export type Invitation = {
   scheduled: boolean
   replacesUserId: string | null
   expiresAt: string
+  /** Link aus der Einladungs-E-Mail; null bei älteren Einladungen, dann neuen Link erzeugen */
+  link: string | null
 }
 
 export type DayTime = { weekday: number; startTime: string; endTime: string }

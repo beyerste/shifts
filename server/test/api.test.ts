@@ -124,6 +124,26 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.equal((await request('POST', `/v1/invitations/token/${token}/accept`, { displayName: 'Olga', password: PASSWORD })).statusCode, 401)
   })
 
+  test('Offene Einladungen zeigen den Link aus der E-Mail, neuer Link ersetzt den alten', async () => {
+    const sys = await systemAdmin()
+    const org = ok(await request('POST', '/v1/organizations', { name: 'Muster GmbH' }, sys), 201)
+    const created = ok(await request('POST', `/v1/organizations/${org.id}/invitations`, { email: 'olga@muster.de', orgAdmin: true }, sys), 201)
+    const token = linkToken(await waitForMail(), 'einladung')
+    assert.equal(created.invitation.link, `https://shifts.test/einladung/${token}`)
+    const open = ok(await request('GET', `/v1/organizations/${org.id}/invitations`, undefined, sys))[0]
+    assert.equal(open.link, `https://shifts.test/einladung/${token}`)
+    // Ältere Einladung ohne gespeicherten Link: neuen erzeugen, der alte gilt nicht mehr
+    await db.query('UPDATE invitations SET token = NULL')
+    assert.equal(ok(await request('GET', `/v1/organizations/${org.id}/invitations`, undefined, sys))[0].link, null)
+    const renewed = ok(await request('POST', `/v1/invitations/${open.id}/link`, {}, sys))
+    const newToken = /einladung\/([\w-]+)/.exec(renewed.link)![1]!
+    assert.notEqual(newToken, token)
+    assert.equal((await request('GET', `/v1/invitations/token/${token}`)).statusCode, 401)
+    ok(await request('GET', `/v1/invitations/token/${newToken}`))
+    ok(await request('POST', `/v1/invitations/token/${newToken}/accept`, { displayName: 'Olga', password: PASSWORD }))
+    assert.equal((await db.query('SELECT token FROM invitations')).rows[0].token, null)
+  })
+
   test('Branding: Farben mit Kontrastprüfung, Logo hochladen und öffentlich abrufen', async () => {
     const { org, admin } = await company()
     const low = await request('PATCH', `/v1/organizations/${org.id}`, { colorPrimary: '#ffee00' }, admin)

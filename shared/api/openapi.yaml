@@ -280,6 +280,9 @@ paths:
   /v1/invitations/{id}:
     parameters: [{ $ref: '#/components/parameters/id' }]
     delete: { responses: { '204': { description: Zurückgezogen } } }
+  /v1/invitations/{id}/link:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post: { responses: { '200': { description: 'Neuer Einladungslink, der bisherige wird ungültig', content: { application/json: { schema: { $ref: '#/components/schemas/Invitation' } } } } } }
   /v1/invitations/token/{token}:
     parameters: [{ $ref: '#/components/parameters/token' }]
     get: { security: [], responses: { '200': { description: Angaben zur Einladung (Firma mit Branding, Team, existingAccount) } } }
@@ -559,6 +562,7 @@ components:
         teamAdmin: { type: boolean }
         scheduled: { type: boolean }
         expiresAt: { type: string, format: date-time }
+        link: { type: [string, 'null'], description: 'Link aus der Einladungs-E-Mail; null bei Einladungen von vor dieser Funktion' }
     ShiftInput:
       type: object
       properties:
