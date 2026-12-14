@@ -240,3 +240,5 @@ label.check { display: flex; gap: 0.5rem; align-items: center; }
 .drag-handle { cursor: grab; color: var(--muted, #888); user-select: none; font-size: 1.1rem; }
 li.dragging { opacity: 0.5; }
 li.drop-target { outline: 2px dashed var(--accent, #3b6ea5); outline-offset: 2px; }
+.invitation-link { gap: 0.4rem; flex: 1 1 18rem; }
+.invitation-link input { flex: 1; min-width: 12rem; font-size: 0.85em; }

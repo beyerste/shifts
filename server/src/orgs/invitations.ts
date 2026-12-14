@@ -20,6 +20,7 @@ type InvitationRow = {
   team_admin: boolean
   team_scheduled: boolean
   replaces_user_id: string | null
+  token: string | null
   created_at: Date
   expires_at: Date
   organization_name: string
@@ -31,7 +32,7 @@ const SELECT = `
   SELECT i.*, o.name AS organization_name, o.locale AS organization_locale, t.name AS team_name
   FROM invitations i JOIN organizations o ON o.id = i.organization_id LEFT JOIN teams t ON t.id = i.team_id`
 
-function toInvitation(row: InvitationRow) {
+function toInvitation(row: InvitationRow, publicUrl: string) {
   return {
     id: row.id,
     organizationId: row.organization_id,
@@ -44,6 +45,8 @@ function toInvitation(row: InvitationRow) {
     replacesUserId: row.replaces_user_id,
     createdAt: row.created_at.toISOString(),
     expiresAt: row.expires_at.toISOString(),
+    // Einladungen von vor dem Speichern des Tokens haben keinen Link mehr, siehe POST /v1/invitations/:id/link
+    link: row.token ? `${publicUrl}/einladung/${row.token}` : null,
   }
 }
 
@@ -103,7 +106,7 @@ export async function acceptInvitation(
         await replacePlaceholder(client, inv.team_id, inv.replaces_user_id, userId)
       }
     }
-    await client.query('UPDATE invitations SET accepted_at = now() WHERE id = $1', [inv.id])
+    await client.query('UPDATE invitations SET accepted_at = now(), token = NULL WHERE id = $1', [inv.id])
     await client.query('COMMIT')
     return userId
   } catch (error) {
@@ -115,6 +118,15 @@ export async function acceptInvitation(
 }
 
 /** Darf diese Person in diese Firma bzw. dieses Team einladen? */
+async function checkRowPermission(db: Db, actor: Actor, row: InvitationRow) {
+  if (actor.systemAdmin && row.org_admin) return
+  if (row.organization_id !== actor.organizationId) throw problems.notFound()
+  if (!actor.orgAdmin) {
+    if (!row.team_id) throw problems.forbidden()
+    await teamAccess(db, actor, row.team_id, 'admin')
+  }
+}
+
 async function checkInvitePermission(db: Db, actor: Actor, organizationId: string, input: { orgAdmin: boolean; teamId: string | null }) {
   if (actor.systemAdmin && actor.organizationId !== organizationId) {
     // System-Admins laden nur Firmen-Admins ein (den ersten und weitere)
@@ -195,9 +207,9 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
 
     const token = randomToken()
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO invitations (organization_id, email, org_admin, team_id, team_admin, team_scheduled, token_hash, invited_by, expires_at, replaces_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(days => $9), $10) RETURNING id`,
-      [organizationId, email, orgAdmin, teamId, teamAdmin, scheduled, hashToken(token), actor.userId, config.invitationDays, replacesUserId],
+      `INSERT INTO invitations (organization_id, email, org_admin, team_id, team_admin, team_scheduled, token_hash, token, invited_by, expires_at, replaces_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(days => $10), $11) RETURNING id`,
+      [organizationId, email, orgAdmin, teamId, teamAdmin, scheduled, hashToken(token), token, actor.userId, config.invitationDays, replacesUserId],
     )
     const row = (await db.query<InvitationRow>(`${SELECT} WHERE i.id = $1`, [rows[0]!.id])).rows[0]!
     await audit(db, { organizationId, actorId: actor.userId, action: 'invite', entity: 'invitation', entityId: row.id, data: { email, orgAdmin, teamId, teamAdmin } })
@@ -211,7 +223,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
         days: String(config.invitationDays),
       }),
     ).catch((error) => app.log.error({ err: error }, 'Einladung konnte nicht verschickt werden'))
-    return reply.code(201).send({ status: 'invited', invitation: toInvitation(row) })
+    return reply.code(201).send({ status: 'invited', invitation: toInvitation(row, config.publicUrl) })
   })
 
   app.get<{ Params: { orgId: string }; Querystring: { teamId?: string } }>('/v1/organizations/:orgId/invitations', async (request) => {
@@ -229,7 +241,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
        ORDER BY i.created_at DESC`,
       [organizationId, teamId ?? null],
     )
-    return rows.map(toInvitation)
+    return rows.map((row) => toInvitation(row, config.publicUrl))
   })
 
   app.delete<{ Params: { id: string } }>('/v1/invitations/:id', async (request, reply) => {
@@ -237,16 +249,23 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
     const id = v.idParam(request.params.id)
     const row = (await db.query<InvitationRow>(`${SELECT} WHERE i.id = $1`, [id])).rows[0]
     if (!row) throw problems.notFound()
-    if (!(actor.systemAdmin && row.org_admin)) {
-      if (row.organization_id !== actor.organizationId) throw problems.notFound()
-      if (!actor.orgAdmin) {
-        if (!row.team_id) throw problems.forbidden()
-        await teamAccess(db, actor, row.team_id, 'admin')
-      }
-    }
+    await checkRowPermission(db, actor, row)
     await db.query('DELETE FROM invitations WHERE id = $1', [id])
     await audit(db, { organizationId: row.organization_id, actorId: actor.userId, action: 'delete', entity: 'invitation', entityId: id })
     return reply.code(204).send()
+  })
+
+  // Neuer Link für eine offene Einladung (z. B. ältere ohne gespeicherten Link); der bisherige Link wird ungültig
+  app.post<{ Params: { id: string } }>('/v1/invitations/:id/link', async (request) => {
+    const actor = await app.actor(request)
+    const id = v.idParam(request.params.id)
+    const row = (await db.query<InvitationRow>(`${SELECT} WHERE i.id = $1 AND i.accepted_at IS NULL AND i.expires_at > now()`, [id])).rows[0]
+    if (!row) throw problems.notFound()
+    await checkRowPermission(db, actor, row)
+    const token = randomToken()
+    await db.query('UPDATE invitations SET token_hash = $2, token = $3 WHERE id = $1', [id, hashToken(token), token])
+    await audit(db, { organizationId: row.organization_id, actorId: actor.userId, action: 'renew_link', entity: 'invitation', entityId: id })
+    return toInvitation({ ...row, token }, config.publicUrl)
   })
 
   // Öffentlich: Angaben zur Einladung für die Seite „Einladung annehmen“

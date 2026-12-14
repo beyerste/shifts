@@ -225,6 +225,7 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
                 {inv.replacesUserId ? (
                   <span className="muted small">{t('placeholder.replacesLabel', { name: members.find((m) => m.userId === inv.replacesUserId)?.displayName ?? '?' })}</span>
                 ) : null}
+                <InvitationLink invitation={inv} onRenewed={invitations.reload} />
                 <button type="button" className="link danger" onClick={() => revoke(inv)}>
                   {t('invite.revoke')}
                 </button>
@@ -234,6 +235,37 @@ function MembersTab({ team, members, reload }: { team: Team; members: Member[]; 
         </>
       ) : null}
     </div>
+  )
+}
+
+/** Link aus der Einladungs-E-Mail zum Kopieren; ältere Einladungen ohne gespeicherten Link bekommen einen neuen */
+export function InvitationLink({ invitation, onRenewed }: { invitation: Invitation; onRenewed: () => void }) {
+  const { t } = useI18n()
+  const action = useAction()
+  const [copied, setCopied] = useState(false)
+  if (!invitation.link) {
+    return (
+      <button type="button" className="link" disabled={action.busy} title={t('invite.renewHint')} onClick={() => void action.run(async () => {
+        await post(`/v1/invitations/${invitation.id}/link`, {})
+        onRenewed()
+      })}>
+        {t('invite.renewLink')}
+      </button>
+    )
+  }
+  const link = invitation.link
+  const copy = () =>
+    void navigator.clipboard?.writeText(link).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  return (
+    <span className="row invitation-link">
+      <input readOnly value={link} aria-label={t('invite.link')} onFocus={(e) => e.target.select()} />
+      <button type="button" className="link" onClick={copy}>
+        {copied ? t('invite.copied') : t('invite.copyLink')}
+      </button>
+    </span>
   )
 }
 
