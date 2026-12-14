@@ -137,7 +137,7 @@ Fällt die zuletzt eingeteilte Person weg, beginnt der neue Abschnitt mit der Pe
 
 ### Schicht teilen
 
-Eine normale Schicht kann statt einer eigenen Besetzung „dieselbe Person wie Schicht X“ haben. Sie macht dann, wer X an dem Tag **tatsächlich** hat, also auch nach Tausch, Vertretung oder manueller Änderung. Ist diese Person abwesend und X ohne Vertretung, fällt die geteilte Schicht ebenso aus. Findet X an dem Tag nicht statt, ist die geteilte Schicht offen. Eine geteilte Schicht zählt nicht zur Reihenfolge der Rotation, Früh/Spät/… verschieben sich durch sie also nicht.
+Eine normale Schicht kann statt einer eigenen Besetzung „dieselbe Person wie Schicht X“ haben. Sie macht dann, wer X an dem Tag **tatsächlich** hat, also auch nach Tausch, Vertretung oder manueller Änderung. Ist diese Person abwesend und X ohne Vertretung, fällt die geteilte Schicht ebenso aus. Findet X an dem Tag nicht statt (anderer Wochentag oder Feiertag), die geteilte Schicht aber schon, macht sie die Person, die X nach den Regeln theoretisch gehabt hätte, z. B. wer in der Rotation an der Reihe wäre. Eine geteilte Schicht zählt nicht zur Reihenfolge der Rotation, Früh/Spät/… verschieben sich durch sie also nicht.
 
 ## 3. Feiertage
 

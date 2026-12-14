@@ -94,7 +94,7 @@ Eine Schicht hat:
 - Arbeitszeiten wahlweise pro Wochentag, z. B. Mo–Do 06:00–14:00 und Fr 06:00–12:00
 - optional Pausen (Dauer oder feste Uhrzeit)
 - Gültig ab und **Ablaufdatum** (optional, im Dialog einstellbar; ab dem Folgetag entfällt die Schicht)
-- Besetzung: **fest zugewiesen** (eine Person), **Rotation** (eine Rotationsgruppe) oder **dieselbe Person wie eine andere Schicht** (geteilte Schicht: wer an dem Tag die andere Schicht tatsächlich hat, auch nach Tausch oder Vertretung, hat auch diese; sie zählt nicht in der Rotation mit)
+- Besetzung: **fest zugewiesen** (eine Person), **Rotation** (eine Rotationsgruppe) oder **dieselbe Person wie eine andere Schicht** (geteilte Schicht: wer an dem Tag die andere Schicht tatsächlich hat, auch nach Tausch oder Vertretung, hat auch diese; sie zählt nicht in der Rotation mit; findet die andere Schicht an dem Tag nicht statt, macht sie, wer die andere Schicht theoretisch gehabt hätte)
 - Position in der Schichtliste (Drag & Drop): bestimmt die Reihenfolge im Plan und den Versatz in Rotationen
 - Markierung **„wichtig“**: Diese Schicht darf nicht unbesetzt bleiben
 - Verhalten an Feiertagen (nur im Team-Modus „pro Schicht“): entfällt oder findet statt

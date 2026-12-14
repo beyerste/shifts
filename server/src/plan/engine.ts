@@ -279,10 +279,14 @@ export function createPlanner(rules: TeamRules) {
   }
 
   /** Normale Schicht „wie Schicht X“: wer X an dem Tag tatsächlich hat (mit Tausch, Vertretung, Änderung);
-   *  ist diese Person abwesend, gilt sie hier als geplant und fällt ebenso aus */
+   *  ist diese Person abwesend, gilt sie hier als geplant und fällt ebenso aus.
+   *  Findet X an dem Tag nicht statt (Wochentag, Feiertag), gilt, wer X nach den Regeln theoretisch hätte. */
   const sharedAssignee = (shift: Shift, date: IsoDate, depth: number): string | null => {
     const source = shift.sourceShiftId ? shiftsById.get(shift.sourceShiftId) : undefined
-    if (!source || depth > 3 || source.kind !== 'regular' || !occurs(source, date, holidayOn(date))) return null
+    if (!source || depth > 3 || source.kind !== 'regular' || !validOn(source, date)) return null
+    if (!occurs(source, date, holidayOn(date))) {
+      return source.assignment === 'shift' ? sharedAssignee(source, date, depth + 1) : ruleAssignee(source, date, depth + 1)
+    }
     const e = entryFor(source, date, depth + 1)
     return e.userId ?? e.plannedUserId
   }
