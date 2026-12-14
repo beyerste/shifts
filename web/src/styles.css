@@ -177,6 +177,8 @@ dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 .timeline-track { position: relative; height: 100%; min-height: inherit;
   background-image: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px calc(100% / 24)); }
 .timeline-head .timeline-track { background-image: none; }
+/* Außerhalb der Bürozeiten: grau schraffiert hinter den Balken */
+.timeline-off { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.045) 0 6px, rgba(0, 0, 0, 0.075) 6px 12px); pointer-events: none; }
 .timeline-hour { position: absolute; top: 50%; transform: translate(-50%, -50%); }
 .timeline-hour.first { transform: translate(0, -50%); }
 .timeline-hour.last { transform: translate(-100%, -50%); }

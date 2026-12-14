@@ -295,7 +295,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/id' }]
     get: { responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } } } }
     patch:
-      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, color: { $ref: '#/components/schemas/Color' }, holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }, holidayMode: { $ref: '#/components/schemas/HolidayMode' }, workdays: { type: integer, minimum: 1, maximum: 127 }, weekStart: { type: integer, minimum: 0, maximum: 6, description: 'erster Tag der Wochenansicht, 0 = Montag' }, sickReportPolicy: { enum: [members, self_and_admins, admins] } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, color: { $ref: '#/components/schemas/Color' }, holidaySubdivision: { $ref: '#/components/schemas/Subdivision' }, holidayMode: { $ref: '#/components/schemas/HolidayMode' }, workdays: { type: integer, minimum: 1, maximum: 127 }, weekStart: { type: integer, minimum: 0, maximum: 6, description: 'erster Tag der Wochenansicht, 0 = Montag' }, officeHours: { $ref: '#/components/schemas/OfficeHours' }, sickReportPolicy: { enum: [members, self_and_admins, admins] } } } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } } }
     delete: { summary: Nur Firmen-Admins, responses: { '204': { description: Gelöscht } } }
   /v1/teams/{id}/members:
@@ -494,6 +494,7 @@ components:
         holidayMode: { $ref: '#/components/schemas/HolidayMode' }
         workdays: { type: integer, description: 'Bitmaske, Bit 0 = Montag; zählt für Urlaubstage' }
         weekStart: { type: integer, description: 'erster Tag der Wochenansicht, 0 = Montag … 6 = Sonntag' }
+        officeHours: { $ref: '#/components/schemas/OfficeHours' }
         sickReportPolicy: { enum: [members, self_and_admins, admins] }
         admin: { type: boolean }
         member: { type: boolean }
@@ -634,6 +635,11 @@ components:
         members: { type: array, items: { type: string }, description: 'Eingeplante Mitglieder, alphabetisch; im Plan auch ohne Schicht' }
         absences: { type: array, items: { type: object, properties: { userId: { type: string }, from: { type: string, format: date }, to: { type: string, format: date }, kind: { enum: [vacation, sick], description: nur für Team-Admins und die Person selbst } } } }
         tasks: { type: array, items: { $ref: '#/components/schemas/PlannedTask' } }
+    OfficeHours:
+      type: array
+      maxItems: 7
+      description: 'Bürozeiten je offenem Wochentag (0 = Montag); fehlender Tag = geschlossen, leere Liste = nicht festgelegt'
+      items: { type: object, required: [weekday, startTime, endTime], properties: { weekday: { type: integer, minimum: 0, maximum: 6 }, startTime: { type: string }, endTime: { type: string } } }
     Task:
       type: object
       properties:

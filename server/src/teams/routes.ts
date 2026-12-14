@@ -17,10 +17,29 @@ export function toTeam(team: TeamRow, access?: Pick<TeamAccess, 'admin' | 'membe
     holidayMode: team.holiday_mode,
     workdays: team.workdays,
     weekStart: team.week_start,
+    officeHours: team.office_hours ?? [],
     sickReportPolicy: team.sick_report_policy,
     createdAt: team.created_at.toISOString(),
     ...(access ? { admin: access.admin, member: access.member } : {}),
   }
+}
+
+/** Bürozeiten: höchstens ein Eintrag je Wochentag, Ende nach Anfang, nach Wochentag sortiert; leer = nicht festgelegt */
+function officeHours(input: v.Obj): TeamRow['office_hours'] | undefined {
+  const value = input.officeHours
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length > 7) throw problems.invalidInput('Feld "officeHours" muss eine Liste mit höchstens 7 Einträgen sein.')
+  const list = value.map((d) => {
+    const o = v.body(d)
+    const weekday = v.integer(o, 'weekday', 0, 6)
+    const startTime = v.time(o, 'startTime')
+    const endTime = v.time(o, 'endTime')
+    if (weekday === undefined || !startTime || !endTime) throw problems.invalidInput('Jeder Eintrag in "officeHours" braucht "weekday", "startTime" und "endTime".')
+    if (endTime <= startTime) throw problems.invalidInput('Bei den Bürozeiten muss das Ende nach dem Anfang liegen.')
+    return { weekday, startTime, endTime }
+  })
+  if (new Set(list.map((d) => d.weekday)).size !== list.length) throw problems.invalidInput('Jeder Wochentag darf in "officeHours" nur einmal vorkommen.')
+  return list.sort((a, b) => a.weekday - b.weekday)
 }
 
 export async function teamRoutes(app: FastifyInstance): Promise<void> {
@@ -73,13 +92,15 @@ export async function teamRoutes(app: FastifyInstance): Promise<void> {
     const workdays = v.integer(input, 'workdays', 1, 127)
     const sickReportPolicy = v.oneOf(input, 'sickReportPolicy', ['self_and_admins', 'members', 'admins'] as const)
     const weekStart = v.integer(input, 'weekStart', 0, 6)
+    const office = officeHours(input)
     const { rows } = await db.query<TeamRow>(
       `UPDATE teams SET name = coalesce($2, name), color = coalesce($3, color),
          holiday_subdivision = CASE WHEN $4 THEN $5 ELSE holiday_subdivision END,
          holiday_mode = coalesce($6, holiday_mode), workdays = coalesce($7, workdays),
-         sick_report_policy = coalesce($8, sick_report_policy), week_start = coalesce($9, week_start), updated_at = now()
+         sick_report_policy = coalesce($8, sick_report_policy), week_start = coalesce($9, week_start),
+         office_hours = coalesce($10::jsonb, office_hours), updated_at = now()
        WHERE id = $1 RETURNING *`,
-      [access.team.id, name ?? null, color ?? null, subdivision !== undefined, subdivision ?? null, holidayMode ?? null, workdays ?? null, sickReportPolicy ?? null, weekStart ?? null],
+      [access.team.id, name ?? null, color ?? null, subdivision !== undefined, subdivision ?? null, holidayMode ?? null, workdays ?? null, sickReportPolicy ?? null, weekStart ?? null, office ? JSON.stringify(office) : null],
     )
     await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'update', entity: 'team', entityId: access.team.id, data: input })
     return toTeam(rows[0]!, access)
