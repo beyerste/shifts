@@ -42,6 +42,8 @@ export async function loadTasks(db: Db, teamId: string): Promise<TaskRow[]> {
 }
 
 export type PlannedTask = TaskEntry & {
+  /** Von Team-Admins für diesen Tag manuell zugewiesen */
+  manual?: true
   name: string
   requiresConfirmation: boolean
   startTime: string | null
@@ -65,10 +67,22 @@ export async function teamTasks(db: Db, team: TeamRow, from: string, to: string)
       )
     ).rows.map((c) => [`${c.task_id}|${c.date}`, c.user_id]),
   )
+  const manual = new Map(
+    (
+      await db.query<{ task_id: string; date: string; user_id: string | null }>(
+        'SELECT task_id, date::text, user_id FROM task_assignments WHERE task_id = ANY ($1::uuid[]) AND date BETWEEN $2 AND $3',
+        [rows.map((r) => r.id), from, to],
+      )
+    ).rows.map((a) => [`${a.task_id}|${a.date}`, a.user_id]),
+  )
   const byId = new Map(rows.map((r) => [r.id, r]))
-  return entries.map((e) => {
-    const row = byId.get(e.taskId)!
-    const key = `${e.taskId}|${e.date}`
+  return entries.map((planned) => {
+    const row = byId.get(planned.taskId)!
+    const key = `${planned.taskId}|${planned.date}`
+    // Manuelle Zuweisung geht vor die berechnete (auch vor Vertretung und nächster Schicht)
+    const e: TaskEntry & { manual?: true } = manual.has(key)
+      ? { taskId: planned.taskId, date: planned.date, plannedUserId: planned.plannedUserId, userId: manual.get(key)!, status: manual.get(key) ? 'assigned' : 'open', manual: true, ...(planned.shiftId ? { shiftId: planned.shiftId } : {}) }
+      : planned
     return { ...e, name: row.name, requiresConfirmation: row.requires_confirmation, startTime: row.start_time, endTime: row.end_time, done: done.has(key), doneBy: done.get(key) ?? null }
   })
 }
@@ -218,6 +232,35 @@ export async function taskRoutes(app: FastifyInstance): Promise<void> {
     const { timezone } = await teamRegion(db, access.team)
     if (dayNumber(date) > dayNumber(today(timezone))) throw problems.invalidInput('Aufgaben in der Zukunft lassen sich noch nicht abhaken.')
     await db.query('INSERT INTO task_completions (task_id, date, user_id) VALUES ($1, $2, $3) ON CONFLICT (task_id, date) DO NOTHING', [row.id, date, actor.userId])
+    return reply.code(204).send()
+  })
+
+  /** Team-Admins: Aufgabe an einem Tag einer anderen Person geben (userId null = offen) */
+  app.put<{ Params: { id: string; date: string } }>('/v1/tasks/:id/assignments/:date', async (request) => {
+    const actor = await app.actor(request)
+    const { row, access } = await taskAccess(db, actor, v.idParam(request.params.id), 'admin')
+    const date = v.dateParam(request.params.date, 'date')
+    const input = v.body(request.body)
+    const userId = (v.uuid(input, 'userId', true) as string | null | undefined) ?? null
+    if (userId && !(await db.query('SELECT 1 FROM team_members WHERE team_id = $1 AND user_id = $2', [access.team.id, userId])).rowCount) {
+      throw problems.invalidInput('Die Person ist nicht im Team.')
+    }
+    if (!(await taskEntry(db, access.team, row.id, date))) throw problems.invalidInput('An diesem Tag ist die Aufgabe nicht fällig.')
+    await db.query(
+      `INSERT INTO task_assignments (task_id, date, user_id, created_by) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (task_id, date) DO UPDATE SET user_id = EXCLUDED.user_id, created_by = EXCLUDED.created_by, created_at = now()`,
+      [row.id, date, userId, actor.userId],
+    )
+    await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'assign', entity: 'task', entityId: row.id, data: { date, userId } })
+    return taskEntry(db, access.team, row.id, date)
+  })
+
+  app.delete<{ Params: { id: string; date: string } }>('/v1/tasks/:id/assignments/:date', async (request, reply) => {
+    const actor = await app.actor(request)
+    const { row, access } = await taskAccess(db, actor, v.idParam(request.params.id), 'admin')
+    const date = v.dateParam(request.params.date, 'date')
+    await db.query('DELETE FROM task_assignments WHERE task_id = $1 AND date = $2', [row.id, date])
+    await audit(db, { organizationId: access.team.organization_id, actorId: actor.userId, action: 'unassign', entity: 'task', entityId: row.id, data: { date } })
     return reply.code(204).send()
   })
 

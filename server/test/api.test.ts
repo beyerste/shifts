@@ -652,6 +652,16 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     const planned = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-04`, undefined, admin)).tasks
     assert.deepEqual(planned.map((t: any) => [t.name, t.startTime, t.endTime]), [['Kasse prüfen', '09:00', '09:30'], ['Post holen', null, null]])
     const cleared = ok(await request('PATCH', `/v1/tasks/${check.id}`, { startTime: null, endTime: null }, admin))
+    // Manuell einer anderen Person geben, wieder offen setzen, zurücksetzen
+    const dayTask = async () => ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-04`, undefined, admin)).tasks.find((t: any) => t.taskId === check.id)
+    const auto = (await dayTask()).userId
+    const other = [anna.id, ben.id, cem.id].find((id) => id !== auto)!
+    assert.equal(ok(await request('PUT', `/v1/tasks/${check.id}/assignments/2027-01-04`, { userId: other }, admin)).userId, other)
+    assert.deepEqual([(await dayTask()).userId, (await dayTask()).manual], [other, true])
+    assert.equal(ok(await request('PUT', `/v1/tasks/${check.id}/assignments/2027-01-04`, { userId: null }, admin)).status, 'open')
+    assert.equal((await request('PUT', `/v1/tasks/${check.id}/assignments/2027-01-04`, { userId: other }, anna.token)).statusCode, 403)
+    assert.equal((await request('DELETE', `/v1/tasks/${check.id}/assignments/2027-01-04`, undefined, admin)).statusCode, 204)
+    assert.equal((await dayTask()).userId, auto)
     // Ablaufdatum: danach nicht mehr fällig
     assert.equal(ok(await request('PATCH', `/v1/tasks/${check.id}`, { validTo: '2027-01-04' }, admin)).validTo, '2027-01-04')
     const ended = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-05`, undefined, admin)).tasks.filter((t: any) => t.taskId === check.id)

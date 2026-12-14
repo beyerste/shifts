@@ -433,6 +433,7 @@
   "system.unblock": "Unblock",
   "task.add": "Add task",
   "task.addToOrder": "Append shift",
+  "task.assignOther": "someone else",
   "task.byRotation": "taking turns: {name}",
   "task.byShift": "with shift {name}",
   "task.byShiftOrder": "Shifts: {names}",

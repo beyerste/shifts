@@ -29,6 +29,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
     [teamId, from, to, !!team.data],
   )
   const [editing, setEditing] = useState<Entry>()
+  const [editingTask, setEditingTask] = useState<PlannedTask>()
   const [sick, setSick] = useState(false)
 
   if (team.error) return <ErrorMessage error={team.error} />
@@ -153,7 +154,12 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                       ) : (
                         <span>{`${taskTimes(x) ? `${taskTimes(x)} ` : ''}${x.name} · ${x.userId ? names.get(x.userId) ?? '?' : t('task.open')}`}{x.done ? ' ✓' : ''}</span>
                       )}
-                      {x.reassigned ? <span className="badge small">{t('task.reassigned')}</span> : null}
+                      {x.manual ? <span className="badge small">{t('plan.reason.manual')}</span> : x.reassigned ? <span className="badge small">{t('task.reassigned')}</span> : null}
+                      {admin ? (
+                        <button type="button" className="link small" onClick={() => setEditingTask(x)}>
+                          {t('task.assignOther')}
+                        </button>
+                      ) : null}
                     </li>
                   ))}
               </ul>
@@ -247,11 +253,17 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                     const x = taskCell.get(`${taskId}|${d}`)
                     if (!x) return <td key={d} className="empty" />
                     const label = x.userId ? names.get(x.userId) ?? '?' : t('task.open')
-                    const title = [label, x.reassigned ? t('task.reassigned') : '', x.done ? t('task.done') : ''].filter(Boolean).join(' · ')
+                    const title = [label, x.manual ? t('plan.reason.manual') : x.reassigned ? t('task.reassigned') : '', x.done ? t('task.done') : ''].filter(Boolean).join(' · ')
+                    const text = `${view === 'week' ? label : x.userId ? initials(label) : '–'}${x.done ? ' ✓' : ''}`
                     return (
-                      <td key={d} className={['slot', x.status, x.reassigned ? 'changed' : ''].join(' ')} title={title} style={personStyle(x.userId ? colors.get(x.userId) : undefined)}>
-                        {view === 'week' ? label : x.userId ? initials(label) : '–'}
-                        {x.done ? ' ✓' : ''}
+                      <td key={d} className={['slot', x.status, x.reassigned || x.manual ? 'changed' : ''].join(' ')} title={title} style={personStyle(x.userId ? colors.get(x.userId) : undefined)}>
+                        {admin ? (
+                          <button type="button" className="slot-button" onClick={() => setEditingTask(x)}>
+                            {text}
+                          </button>
+                        ) : (
+                          text
+                        )}
                       </td>
                     )
                   })}
@@ -276,6 +288,18 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
           onClose={() => setSick(false)}
           onSaved={() => {
             setSick(false)
+            plan.reload()
+          }}
+        />
+      ) : null}
+      {editingTask && admin ? (
+        <TaskAssignDialog
+          task={editingTask}
+          members={members.data ?? []}
+          names={names}
+          onClose={() => setEditingTask(undefined)}
+          onSaved={() => {
+            setEditingTask(undefined)
             plan.reload()
           }}
         />
@@ -311,6 +335,53 @@ function initials(name: string): string {
     .slice(0, 2)
     .map((p) => p[0]!.toUpperCase())
     .join('')
+}
+
+function TaskAssignDialog(props: { task: PlannedTask; members: Member[]; names: Map<string, string>; onClose: () => void; onSaved: () => void }) {
+  const { t, locale } = useI18n()
+  const { task } = props
+  const [userId, setUserId] = useState<string>(task.userId ?? '')
+  const action = useAction()
+  const save = () =>
+    void action.run(async () => {
+      await put(`/v1/tasks/${task.taskId}/assignments/${task.date}`, { userId: userId || null })
+      props.onSaved()
+    })
+  const reset = () =>
+    void action.run(async () => {
+      await del(`/v1/tasks/${task.taskId}/assignments/${task.date}`)
+      props.onSaved()
+    })
+  return (
+    <Dialog title={`${task.name} · ${formatDate(task.date, locale, { weekday: 'long', day: 'numeric', month: 'long' })}`} onClose={props.onClose}>
+      <div className="stack">
+        {task.plannedUserId && !task.manual ? <p className="muted">{t('plan.planned', { name: props.names.get(task.plannedUserId) ?? '?' })}</p> : null}
+        <label className="field">
+          <span className="field-label">{t('plan.person')}</span>
+          <select value={userId} onChange={(e) => setUserId(e.target.value)}>
+            <option value="">{t('task.open')}</option>
+            {props.members.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.displayName}
+                {m.placeholder ? ` (${t('placeholder.badge')})` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ErrorMessage error={action.error} />
+        <div className="actions">
+          {task.manual ? (
+            <button type="button" className="secondary" disabled={action.busy} onClick={reset}>
+              {t('plan.reset')}
+            </button>
+          ) : null}
+          <button type="button" disabled={action.busy} onClick={save}>
+            {t('common.save')}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
 }
 
 function AssignDialog(props: { teamId: string; entry: Entry; members: Member[]; shiftName: string; names: Map<string, string>; onClose: () => void; onSaved: () => void }) {
