@@ -424,6 +424,22 @@ describe('Schicht teilen', () => {
     assert.equal(post.userId, null)
     assert.equal(post.status, 'dropped')
   })
+
+  test('Findet Schicht A an dem Tag nicht statt, macht B, wer A theoretisch hätte', () => {
+    // Spät arbeitet nicht mittwochs, die geteilte Schicht schon
+    const shifts = [
+      shift({ id: 'frueh' }),
+      shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', sort: 1, weekdays: MO_FR & ~(1 << 2) }),
+      shift({ id: 'post', startTime: '09:00', endTime: '09:30', sort: 2, assignment: 'shift', rotationGroupId: null, sourceShiftId: 'spaet' }),
+    ]
+    const rules = team({ shifts })
+    const planner = createPlanner(rules)
+    const entries = planner.plan('2027-01-06', '2027-01-06').entries
+    assert.equal(entries.find((e) => e.shiftId === 'spaet'), undefined)
+    const post = entries.find((e) => e.shiftId === 'post')!
+    assert.ok(post.userId)
+    assert.equal(post.userId, planner.ruleAssignee(shifts[1]!, '2027-01-06'))
+  })
 })
 
 describe('6. Aufgaben', () => {
