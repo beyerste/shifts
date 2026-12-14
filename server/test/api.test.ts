@@ -238,6 +238,13 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.deepEqual(ordered.filter((s: any) => s.kind === 'regular').map((s: any) => s.name), ['Spätdienst', 'Frühdienst'])
     assert.equal(await spaetPlan(), anna.id)
     assert.equal((await request('PUT', `/v1/teams/${team.id}/shifts/order`, { shiftIds: [spaet.id] }, ben.token)).statusCode, 403)
+    // Schicht teilen: „Post“ macht, wer Spätdienst hat
+    const shared = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Post', startTime: '09:00', endTime: '09:30', weekdays: 31, validFrom: '2027-01-04', assignment: 'shift', sourceShiftId: spaet.id,
+    }, admin), 201)
+    const day12 = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-12&to=2027-01-12`, undefined, admin)).entries
+    assert.equal(day12.find((e: any) => e.shiftId === shared.id).userId, anna.id)
+    assert.equal((await request('DELETE', `/v1/shifts/${shared.id}`, undefined, admin)).statusCode, 204)
     assert.equal((await request('DELETE', `/v1/shifts/${spaet.id}`, undefined, admin)).statusCode, 204)
 
     // Richtung umkehren: gilt für den ganzen Plan der Gruppe
