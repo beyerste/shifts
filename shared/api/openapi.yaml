@@ -661,6 +661,7 @@ components:
         plannedUserId: { type: [string, 'null'], description: wer sie ohne Abwesenheit gehabt hätte }
         status: { enum: [assigned, open] }
         reassigned: { type: boolean, description: wegen Abwesenheit an eine andere Person gegangen }
+        movedToShiftId: { type: string, description: 'Schicht war unbesetzt: Aufgabe ging an diese, die nächste besetzte Schicht' }
         shiftId: { type: string }
         requiresConfirmation: { type: boolean }
         startTime: { type: [string, 'null'] }

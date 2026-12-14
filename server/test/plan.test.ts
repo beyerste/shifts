@@ -423,6 +423,25 @@ describe('6. Aufgaben', () => {
     assert.equal(result['2027-01-05'], B)
     assert.equal(result['2027-01-07'], null)
   })
+  test('Schicht unbesetzt: Aufgabe geht an die nächste besetzte Schicht', () => {
+    const rules = team({
+      shifts: [shift({ id: 'frueh' }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', sort: 1 })],
+      absences: [{ userId: A, from: '2027-01-04', to: '2027-01-04', kind: 'sick' }],
+    })
+    const planner = createPlanner(rules)
+    const entries = planner.plan('2027-01-04', '2027-01-04').entries
+    const spaet = entries.find((e) => e.shiftId === 'spaet')!.userId
+    const frueh = entries.find((e) => e.shiftId === 'frueh')!
+    assert.equal(frueh.userId, null)
+    const [t] = planner.tasks([post({ target: 'shift', shiftId: 'frueh', rotationGroupId: null })], entries, '2027-01-04', '2027-01-04')
+    assert.equal(t!.userId, spaet)
+    assert.equal(t!.movedToShiftId, 'spaet')
+    // Spät unbesetzt: reihum zurück zu Früh
+    const back = createPlanner(team({ ...rules, absences: [{ userId: spaet!, from: '2027-01-04', to: '2027-01-04', kind: 'sick' }] }))
+    const e2 = back.plan('2027-01-04', '2027-01-04').entries
+    const [t2] = back.tasks([post({ target: 'shift', shiftId: 'spaet', rotationGroupId: null })], e2, '2027-01-04', '2027-01-04')
+    assert.equal(t2!.userId, e2.find((e) => e.shiftId === 'frueh')!.userId)
+  })
   test('Rotation über Schichten: Mo Früh, Di Spät, …', () => {
     const rules = team({ shifts: [shift({ id: 'frueh' }), shift({ id: 'spaet', startTime: '14:00', endTime: '22:00', rotationOffset: 1 })] })
     const task = post({ target: 'shift_rotation', rotationGroupId: null, shiftIds: ['frueh', 'spaet'] })

@@ -169,6 +169,7 @@ export type PlannedTask = {
   status: 'assigned' | 'open'
   reassigned?: true
   shiftId?: string
+  movedToShiftId?: string
   name: string
   requiresConfirmation: boolean
   startTime: string | null
