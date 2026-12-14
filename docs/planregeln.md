@@ -221,11 +221,11 @@ Reihenfolge, in der Ausnahmen angewendet werden: **manuelle Änderung → Tausch
 
 ## 6. Aufgaben
 
-**An eine Schicht gebunden:** Wer den Einsatz hat (nach allen Ausnahmen), hat die Aufgabe.
+**An eine Schicht gebunden:** Wer den Einsatz hat (nach allen Ausnahmen), hat die Aufgabe. Ist die Schicht an dem Tag unbesetzt (abwesend ohne Vertretung, entfallen oder offen), geht die Aufgabe an die **nächste besetzte Schicht** desselben Tages in der Reihenfolge der Schichtliste, nach der letzten wieder von vorn. Ist keine Schicht besetzt, bleibt sie offen.
 
 **Rotation über Personen oder Schichten:** wie Abschnitt 2, gezählt in den Tagen, an denen die Aufgabe fällig ist.
 
-**Krankheit:** An jedem Tag einer Krankmeldung geht jede Aufgabe der kranken Person an die **nächste anwesende Person** in der Reihenfolge der Rotation. Bei einer an eine Schicht gebundenen Aufgabe geht sie an die Vertretung, gibt es keine, erscheint sie als „offen“ in der Admin-Übersicht.
+**Krankheit:** An jedem Tag einer Krankmeldung geht jede Aufgabe der kranken Person an die **nächste anwesende Person** in der Reihenfolge der Rotation. Bei einer an eine Schicht gebundenen Aufgabe geht sie an die Vertretung, gibt es keine, an die nächste besetzte Schicht (siehe oben).
 
 Aufgabe „Post holen“, Mo–Fr, Rotation A, B, C, täglich, Start Mo 4.1.2027. B ist krank von Di 5.1. bis Do 7.1.:
 

@@ -91,6 +91,8 @@ export type TaskEntry = {
   reassigned?: true
   /** Bei shift_rotation: die Schicht dieses Tages */
   shiftId?: string
+  /** Schicht war unbesetzt: Aufgabe ging an die nächste besetzte Schicht (diese) */
+  movedToShiftId?: string
 }
 
 export type Override = { shiftId: string; date: IsoDate; reason: 'manual' | 'swap' | 'cover'; userId: string | null }
@@ -388,13 +390,26 @@ export function createPlanner(rules: TeamRules) {
         }
         const entry = shiftId ? entryOf.get(`${shiftId}|${date}`) : undefined
         if (!entry) continue
+        // Unbesetzt (auch ohne Vertretung): die nächste besetzte Schicht des Tages in der Reihenfolge der Schichten
+        let holder: Entry | undefined = entry.userId ? entry : undefined
+        if (!holder) {
+          const at = sorted.findIndex((s) => s.id === shiftId)
+          for (let j = 1; j < sorted.length && at >= 0; j++) {
+            const next = entryOf.get(`${sorted[mod(at + j, sorted.length)]!.id}|${date}`)
+            if (next?.userId) {
+              holder = next
+              break
+            }
+          }
+        }
         result.push({
           taskId: task.id,
           date,
-          userId: entry.userId,
+          userId: holder?.userId ?? null,
           plannedUserId: entry.plannedUserId,
-          status: entry.userId ? 'assigned' : 'open',
+          status: holder ? 'assigned' : 'open',
           ...(task.target === 'shift_rotation' ? { shiftId: shiftId! } : {}),
+          ...(holder && holder !== entry ? { movedToShiftId: holder.shiftId, ...(entry.plannedUserId ? { reassigned: true as const } : {}) } : {}),
         })
       }
     }
