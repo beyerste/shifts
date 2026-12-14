@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { del, get, patch, post } from '../api'
-import { Dialog, ErrorMessage, Field, Loading, useAction, useLoad } from '../components'
+import { Check, Dialog, ErrorMessage, Field, Loading, useAction, useLoad } from '../components'
 import { formatDate } from '../dates'
 import { useI18n } from '../i18n'
 import type { CalendarEntry } from '../types'
@@ -8,6 +8,18 @@ import type { CalendarEntry } from '../types'
 /** Einträge, die an diesem Tag gelten (Firma zuerst, wie vom Server sortiert) */
 export function entriesOn(list: CalendarEntry[] | undefined, date: string): CalendarEntry[] {
   return (list ?? []).filter((c) => c.from <= date && c.to >= date)
+}
+
+/** Uhrzeit eines Eintrags: „09:00–11:30“, „ab 09:00“ oder leer bei ganztägig */
+export function calendarTime(entry: CalendarEntry, t: (key: string, vars?: Record<string, string>) => string): string {
+  if (!entry.startTime) return ''
+  return entry.endTime ? `${entry.startTime}–${entry.endTime}` : t('calendar.fromTime', { time: entry.startTime })
+}
+
+/** Titel mit Uhrzeit davor, für knappe Anzeigen im Plan */
+export function calendarLabel(entry: CalendarEntry, t: (key: string, vars?: Record<string, string>) => string): string {
+  const time = calendarTime(entry, t)
+  return time ? `${time} ${entry.title}` : entry.title
 }
 
 /** Zeitraum eines Eintrags, ein Tag oder von–bis */
@@ -22,6 +34,7 @@ export function CalendarItem({ entry, showRange = false }: { entry: CalendarEntr
   return (
     <li className="calendar-item">
       <div className="row">
+        {entry.startTime ? <span className="calendar-time">{calendarTime(entry, t)}</span> : null}
         <strong>{entry.title}</strong>
         <span className="badge small">{entry.teamId ? entry.teamName : t('calendar.company')}</span>
         {showRange || entry.from !== entry.to ? (
@@ -49,8 +62,11 @@ export function CalendarDayDialog({ date, entries, onClose }: { date: string; en
   )
 }
 
-type Draft = { from: string; to: string; title: string; note: string }
-const EMPTY: Draft = { from: '', to: '', title: '', note: '' }
+type Draft = { from: string; to: string; title: string; note: string; allDay: boolean; startTime: string; endTime: string }
+const EMPTY: Draft = { from: '', to: '', title: '', note: '', allDay: true, startTime: '', endTime: '' }
+
+/** Zeiten für die API: ganztägig = keine Zeiten */
+const times = (d: Draft) => (d.allDay ? { startTime: null, endTime: null } : { startTime: d.startTime, endTime: d.endTime || null })
 
 /** Verwaltung der kommenden Einträge der Firma (ohne teamId) oder eines Teams */
 export function CalendarManager({ orgId, teamId }: { orgId: string; teamId?: string }) {
@@ -63,7 +79,7 @@ export function CalendarManager({ orgId, teamId }: { orgId: string; teamId?: str
   const add = (e: FormEvent) => {
     e.preventDefault()
     void action.run(async () => {
-      await post(`/v1/organizations/${orgId}/calendar`, { ...(teamId ? { teamId } : {}), from: draft.from, to: draft.to || undefined, title: draft.title, note: draft.note || undefined })
+      await post(`/v1/organizations/${orgId}/calendar`, { ...(teamId ? { teamId } : {}), from: draft.from, to: draft.to || undefined, title: draft.title, note: draft.note || undefined, ...times(draft) })
       setDraft(EMPTY)
       list.reload()
     })
@@ -86,7 +102,7 @@ export function CalendarManager({ orgId, teamId }: { orgId: string; teamId?: str
               <CalendarRange entry={c} />
             </span>
             <span className="grow">
-              <strong>{c.title}</strong>
+              <span className="calendar-time">{c.startTime ? calendarTime(c, t) : t('calendar.allDay')}</span> <strong>{c.title}</strong>
               {c.note ? <span className="calendar-note">{c.note}</span> : null}
             </span>
             <button type="button" className="link" onClick={() => setEditing(c)}>
@@ -133,6 +149,17 @@ function CalendarFields({ draft, onChange }: { draft: Draft; onChange: (d: Draft
           <input type="date" min={draft.from || undefined} value={draft.to} onChange={(e) => onChange({ ...draft, to: e.target.value })} />
         </Field>
       </div>
+      <Check label={t('calendar.allDay')} checked={draft.allDay} onChange={(allDay) => onChange({ ...draft, allDay })} />
+      {!draft.allDay ? (
+        <div className="inline">
+          <Field label={t('calendar.startTime')}>
+            <input type="time" required value={draft.startTime} onChange={(e) => onChange({ ...draft, startTime: e.target.value })} />
+          </Field>
+          <Field label={t('calendar.endTime')}>
+            <input type="time" value={draft.endTime} onChange={(e) => onChange({ ...draft, endTime: e.target.value })} />
+          </Field>
+        </div>
+      ) : null}
       <Field label={t('calendar.entryTitle')}>
         <input required maxLength={100} value={draft.title} onChange={(e) => onChange({ ...draft, title: e.target.value })} />
       </Field>
@@ -145,12 +172,12 @@ function CalendarFields({ draft, onChange }: { draft: Draft; onChange: (d: Draft
 
 function EditDialog({ entry, onClose, onSaved }: { entry: CalendarEntry; onClose: () => void; onSaved: () => void }) {
   const { t } = useI18n()
-  const [draft, setDraft] = useState<Draft>({ from: entry.from, to: entry.to === entry.from ? '' : entry.to, title: entry.title, note: entry.note ?? '' })
+  const [draft, setDraft] = useState<Draft>({ from: entry.from, to: entry.to === entry.from ? '' : entry.to, title: entry.title, note: entry.note ?? '', allDay: !entry.startTime, startTime: entry.startTime ?? '', endTime: entry.endTime ?? '' })
   const action = useAction()
   const save = (e: FormEvent) => {
     e.preventDefault()
     void action.run(async () => {
-      await patch(`/v1/calendar/${entry.id}`, { from: draft.from, to: draft.to || draft.from, title: draft.title, note: draft.note })
+      await patch(`/v1/calendar/${entry.id}`, { from: draft.from, to: draft.to || draft.from, title: draft.title, note: draft.note, ...times(draft) })
       onSaved()
     })
   }

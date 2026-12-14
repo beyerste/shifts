@@ -418,12 +418,12 @@ paths:
       responses: { '200': { description: Einträge, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CalendarEntry' } } } } } }
     post:
       summary: Eintrag anlegen; ohne teamId für die ganze Firma (Firmen-Admins), mit teamId für ein Team (Team-Admins)
-      requestBody: { content: { application/json: { schema: { type: object, required: [from, title], properties: { teamId: { type: string, format: uuid }, from: { type: string, format: date }, to: { type: string, format: date, description: 'Standard: from' }, title: { type: string, maxLength: 100 }, note: { type: string, maxLength: 1000 } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [from, title], properties: { teamId: { type: string, format: uuid }, from: { type: string, format: date }, to: { type: string, format: date, description: 'Standard: from' }, title: { type: string, maxLength: 100 }, note: { type: string, maxLength: 1000 }, startTime: { type: [string, 'null'], example: '09:00', description: 'fehlt/null = ganztägig' }, endTime: { type: [string, 'null'], example: '11:30', description: 'nur mit startTime' } } } } } }
       responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/CalendarEntry' } } } } }
   /v1/calendar/{id}:
     parameters: [{ $ref: '#/components/parameters/id' }]
     patch:
-      requestBody: { content: { application/json: { schema: { type: object, properties: { from: { type: string, format: date }, to: { type: string, format: date }, title: { type: string }, note: { type: string, description: 'leer = keine Notiz' } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { from: { type: string, format: date }, to: { type: string, format: date }, title: { type: string }, note: { type: string, description: 'leer = keine Notiz' }, startTime: { type: [string, 'null'], description: 'null = ganztägig, löscht auch endTime' }, endTime: { type: [string, 'null'] } } } } } }
       responses: { '200': { description: Geändert, content: { application/json: { schema: { $ref: '#/components/schemas/CalendarEntry' } } } } }
     delete: { responses: { '204': { description: Gelöscht } } }
 
@@ -581,6 +581,8 @@ components:
         to: { type: string, format: date }
         title: { type: string }
         note: { type: [string, 'null'] }
+        startTime: { type: [string, 'null'], description: 'null = ganztägig' }
+        endTime: { type: [string, 'null'] }
     Invitation:
       type: object
       properties:

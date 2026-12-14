@@ -196,7 +196,7 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 
 ### Kalender
 
-- Pro Firma und pro Team gibt es einen Kalender für Informationen an einzelnen Tagen oder Zeiträumen, z. B. Betriebsversammlung, Inventur oder Schulung. Ein Eintrag hat Datum (optional bis), Titel und eine Notiz.
+- Pro Firma und pro Team gibt es einen Kalender für Informationen an einzelnen Tagen oder Zeiträumen, z. B. Betriebsversammlung, Inventur oder Schulung. Ein Eintrag hat Datum (optional bis), ist ganztägig oder hat eine Anfangszeit (Endzeit optional), dazu Titel und eine Notiz.
 - Firmeneinträge legen Firmen-Admins an (Firma → Kalender), Teameinträge die Team-Admins (Team-Verwaltung → Kalender).
 - Die Einträge erscheinen im Team-Plan: in der Tagesansicht unter dem Datum, in Woche und Monat als eigene Zeile „Kalender“ (Klick zeigt die Notiz). Unter „Mein Plan“ erscheinen die Einträge der Firma und aller eigenen Teams.
 

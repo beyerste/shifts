@@ -247,4 +247,6 @@ li.drop-target { outline: 2px dashed var(--accent, #3b6ea5); outline-offset: 2px
 .calendar-day { margin: 0.25rem 0 0.75rem; }
 .calendar-row .calendar-date { flex: 0 0 11rem; }
 .plan-grid td.calendar-cell { font-size: 0.8em; background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent); }
-.plan-grid td.calendar-cell .slot-button { white-space: normal; line-height: 1.2; }
+.plan-grid td.calendar-cell .slot-button { white-space: normal; line-height: 1.2; flex-direction: column; gap: 0.15rem; }
+.calendar-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9em; }
+.plan-grid td.calendar-cell .calendar-entry { display: block; }

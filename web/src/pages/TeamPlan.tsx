@@ -8,7 +8,7 @@ import { useApp } from '../state'
 import { DayTimeline } from './DayTimeline'
 import { TaskCheck, taskTimes } from './Tasks'
 import { SickDialog } from './Absences'
-import { CalendarDayDialog, CalendarItem, entriesOn } from './Calendar'
+import { CalendarDayDialog, CalendarItem, calendarLabel, entriesOn } from './Calendar'
 import type { CoverCandidate, Entry, Member, Team, TeamPlan, PlannedTask } from '../types'
 
 type View = 'day' | 'week' | 'month'
@@ -200,11 +200,17 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
                   {range.map((d) => {
                     const list = entriesOn(calendar, d)
                     if (!list.length) return <td key={d} className="empty" />
-                    const titles = list.map((c) => c.title).join(', ')
+                    const titles = list.map((c) => calendarLabel(c, t)).join(', ')
                     return (
                       <td key={d} className="calendar-cell">
                         <button type="button" className="slot-button" title={titles} aria-label={`${t('calendar.title')}: ${titles}`} onClick={() => setCalendarDay(d)}>
-                          {view === 'week' ? titles : list.length}
+                          {view === 'week'
+                            ? list.map((c) => (
+                                <span key={c.id} className="calendar-entry">
+                                  {calendarLabel(c, t)}
+                                </span>
+                              ))
+                            : list.length}
                         </button>
                       </td>
                     )

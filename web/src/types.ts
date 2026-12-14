@@ -112,7 +112,7 @@ export type LocalizedName = { de: string; en: string } | string
 export type Holiday = { date: string; key: string; name: LocalizedName; custom: boolean }
 
 /** Kalendereintrag der Firma (teamId null) oder eines Teams */
-export type CalendarEntry = { id: string; teamId: string | null; teamName: string | null; from: string; to: string; title: string; note: string | null }
+export type CalendarEntry = { id: string; teamId: string | null; teamName: string | null; from: string; to: string; title: string; note: string | null; startTime: string | null; endTime: string | null }
 
 export type CustomHoliday =
   | { id: string; teamId: string | null; kind: 'extra'; date: string; yearly: boolean; name: string }
