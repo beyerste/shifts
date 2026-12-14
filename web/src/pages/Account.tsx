@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { del, get, patch, post } from '../api'
-import { ErrorMessage, Field, useAction } from '../components'
+import { ErrorMessage, Field, useAction, useLoad } from '../components'
 import { useI18n } from '../i18n'
 import { useLocation } from '../router'
 import { useApp } from '../state'
@@ -136,6 +136,7 @@ export function AccountPage() {
       ) : null}
 
       {me!.organization ? <NotificationSettingsCard /> : null}
+      {me!.organization ? <IcalCard /> : null}
 
       <div className="card stack">
         <h2>{t('privacy.title')}</h2>
@@ -148,5 +149,63 @@ export function AccountPage() {
         </div>
       </div>
     </section>
+  )
+}
+
+/** Kalender-Abo: privater iCal-Link mit den eigenen Schichten für Outlook, Google, Apple usw. */
+function IcalCard() {
+  const { t } = useI18n()
+  const link = useLoad(() => get<{ url: string | null }>('/v1/me/ical'), [])
+  const action = useAction()
+  const [copied, setCopied] = useState(false)
+  const url = link.data?.url
+  const create = () =>
+    void action.run(async () => {
+      link.setData(await post<{ url: string }>('/v1/me/ical', {}))
+    })
+  const disable = () =>
+    void action.run(async () => {
+      await del('/v1/me/ical')
+      link.setData({ url: null })
+    })
+  const copy = () =>
+    void navigator.clipboard?.writeText(url!).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  return (
+    <div className="card stack">
+      <h2>{t('ical.title')}</h2>
+      <p className="muted">{t('ical.hint')}</p>
+      <ErrorMessage error={action.error ?? link.error} />
+      {url ? (
+        <>
+          <div className="row ical-link">
+            <input readOnly value={url} aria-label={t('ical.link')} onFocus={(e) => e.target.select()} />
+            <button type="button" className="secondary" onClick={copy}>
+              {copied ? t('invite.copied') : t('invite.copyLink')}
+            </button>
+          </div>
+          <p className="muted small">{t('ical.private')}</p>
+          <div className="actions start">
+            <a className="button secondary" href={url.replace(/^https?:/, 'webcal:')}>
+              {t('ical.subscribe')}
+            </a>
+            <button type="button" className="link" disabled={action.busy} onClick={create}>
+              {t('ical.renew')}
+            </button>
+            <button type="button" className="link danger" disabled={action.busy} onClick={disable}>
+              {t('ical.disable')}
+            </button>
+          </div>
+        </>
+      ) : link.data ? (
+        <div className="actions start">
+          <button type="button" disabled={action.busy} onClick={create}>
+            {t('ical.create')}
+          </button>
+        </div>
+      ) : null}
+    </div>
   )
 }

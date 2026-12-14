@@ -407,6 +407,16 @@ paths:
   /v1/custom-holidays/{id}:
     parameters: [{ $ref: '#/components/parameters/id' }]
     delete: { responses: { '204': { description: Gelöscht } } }
+  /v1/me/ical:
+    get: { summary: Eigener iCal-Abo-Link (url null = ausgeschaltet), responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { url: { type: [string, 'null'] } } } } } } } }
+    post: { summary: Link anlegen oder erneuern (der bisherige wird ungültig), responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } } } }
+    delete: { summary: Link ausschalten, responses: { '204': { description: Ausgeschaltet } } }
+  /v1/ical/{token}.ics:
+    parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+    get:
+      security: []
+      summary: Eigene Schichten der letzten 30 und nächsten 365 Tage als iCalendar (RFC 5545); der Token ist der Schlüssel
+      responses: { '200': { description: iCalendar, content: { text/calendar: { schema: { type: string } } } }, '404': { description: Unbekannter oder ausgeschalteter Link } }
   /v1/organizations/{orgId}/calendar:
     parameters: [{ $ref: '#/components/parameters/orgId' }]
     get:
