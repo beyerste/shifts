@@ -111,6 +111,9 @@ export type LocalizedName = { de: string; en: string } | string
 
 export type Holiday = { date: string; key: string; name: LocalizedName; custom: boolean }
 
+/** Kalendereintrag der Firma (teamId null) oder eines Teams */
+export type CalendarEntry = { id: string; teamId: string | null; teamName: string | null; from: string; to: string; title: string; note: string | null }
+
 export type CustomHoliday =
   | { id: string; teamId: string | null; kind: 'extra'; date: string; yearly: boolean; name: string }
   | { id: string; teamId: string | null; kind: 'suppress'; holidayKey: string }
@@ -145,6 +148,7 @@ export type TeamPlan = {
   /** kind nur für Admins und die Person selbst */
   absences: { userId: string; from: string; to: string; kind?: 'vacation' | 'sick' }[]
   tasks: PlannedTask[]
+  calendar: CalendarEntry[]
 }
 
 export type Task = {
@@ -184,7 +188,7 @@ export type PlannedTask = {
 
 export type MyEntry = Entry & { teamId: string; teamName: string; teamColor: string; shiftName: string; shiftColor: string }
 export type MyTask = PlannedTask & { teamId: string; teamName: string }
-export type MyPlan = { from: string; to: string; entries: MyEntry[]; tasks: MyTask[]; holidays: Record<string, Holiday[]>; teams: { id: string; name: string; color: string }[] }
+export type MyPlan = { from: string; to: string; entries: MyEntry[]; tasks: MyTask[]; holidays: Record<string, Holiday[]>; calendar: CalendarEntry[]; teams: { id: string; name: string; color: string }[] }
 
 export type Regions = { regions: { code: string; name: { de: string; en: string } }[]; holidays: { key: string; name: { de: string; en: string } }[] }
 

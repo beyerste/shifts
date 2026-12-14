@@ -16,6 +16,7 @@ import { placeholderRoutes } from './teams/placeholders.ts'
 import { shiftRoutes } from './plan/shiftRoutes.ts'
 import { planRoutes } from './plan/routes.ts'
 import { holidayRoutes } from './holidays/routes.ts'
+import { calendarRoutes } from './calendar/routes.ts'
 import { notificationRoutes } from './notify/routes.ts'
 import { absenceRoutes } from './absences/routes.ts'
 import { swapRoutes } from './swaps/routes.ts'
@@ -96,5 +97,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(shiftRoutes)
   app.register(planRoutes)
   app.register(holidayRoutes)
+  app.register(calendarRoutes)
   return app
 }

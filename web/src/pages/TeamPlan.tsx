@@ -8,6 +8,7 @@ import { useApp } from '../state'
 import { DayTimeline } from './DayTimeline'
 import { TaskCheck, taskTimes } from './Tasks'
 import { SickDialog } from './Absences'
+import { CalendarDayDialog, CalendarItem, entriesOn } from './Calendar'
 import type { CoverCandidate, Entry, Member, Team, TeamPlan, PlannedTask } from '../types'
 
 type View = 'day' | 'week' | 'month'
@@ -31,6 +32,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
   const [editing, setEditing] = useState<Entry>()
   const [editingTask, setEditingTask] = useState<PlannedTask>()
   const [sick, setSick] = useState(false)
+  const [calendarDay, setCalendarDay] = useState<string>()
 
   if (team.error) return <ErrorMessage error={team.error} />
   if (!team.data) return <Loading />
@@ -69,6 +71,8 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
     taskCell.set(`${x.taskId}|${x.date}`, x)
     taskRows.set(x.taskId, x.name)
   }
+  const calendar = plan.data?.calendar ?? []
+  const hasCalendar = range.some((d) => d >= from && entriesOn(calendar, d).length > 0)
   const openCritical = (plan.data?.entries ?? []).filter((e) => (view !== 'day' || e.date === anchor) && e.critical && (e.status === 'dropped' || e.status === 'unstaffed' || e.status === 'open'))
 
   return (
@@ -113,6 +117,13 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
             {formatDate(anchor, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             {holidays.has(anchor) ? <span className="badge">{holidays.get(anchor)}</span> : null}
           </h2>
+          {entriesOn(calendar, anchor).length ? (
+            <ul className="plain stack calendar-day" aria-label={t('calendar.title')}>
+              {entriesOn(calendar, anchor).map((c) => (
+                <CalendarItem key={c.id} entry={c} />
+              ))}
+            </ul>
+          ) : null}
           <DayTimeline
             day={anchor}
             plan={plan.data}
@@ -167,8 +178,8 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
           ) : null}
         </>
       ) : null}
-      {plan.data && view !== 'day' && shifts.length === 0 && taskRows.size === 0 ? <p className="muted">{t('plan.empty')}</p> : null}
-      {plan.data && view !== 'day' && (shifts.length || taskRows.size) ? (
+      {plan.data && view !== 'day' && shifts.length === 0 && taskRows.size === 0 && !hasCalendar ? <p className="muted">{t('plan.empty')}</p> : null}
+      {plan.data && view !== 'day' && (shifts.length || taskRows.size || hasCalendar) ? (
         <div className="grid-wrap">
           <table className={`plan-grid ${view}`}>
             <thead>
@@ -183,6 +194,23 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
               </tr>
             </thead>
             <tbody>
+              {hasCalendar ? (
+                <tr className="calendar-line">
+                  <th scope="row">{t('calendar.title')}</th>
+                  {range.map((d) => {
+                    const list = entriesOn(calendar, d)
+                    if (!list.length) return <td key={d} className="empty" />
+                    const titles = list.map((c) => c.title).join(', ')
+                    return (
+                      <td key={d} className="calendar-cell">
+                        <button type="button" className="slot-button" title={titles} aria-label={`${t('calendar.title')}: ${titles}`} onClick={() => setCalendarDay(d)}>
+                          {view === 'week' ? titles : list.length}
+                        </button>
+                      </td>
+                    )
+                  })}
+                </tr>
+              ) : null}
               {shifts.map((s) => (
                 <tr key={s.id}>
                   <th scope="row">
@@ -278,6 +306,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
         <li><span className="slot-sample changed" /> {t('plan.legend.changed')}</li>
         <li><span className="slot-sample alert" /> {t('plan.legend.alert')}</li>
       </ul>
+      {calendarDay ? <CalendarDayDialog date={calendarDay} entries={entriesOn(calendar, calendarDay)} onClose={() => setCalendarDay(undefined)} /> : null}
       {sick ? (
         <SickDialog
           people={

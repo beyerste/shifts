@@ -407,6 +407,25 @@ paths:
   /v1/custom-holidays/{id}:
     parameters: [{ $ref: '#/components/parameters/id' }]
     delete: { responses: { '204': { description: Gelöscht } } }
+  /v1/organizations/{orgId}/calendar:
+    parameters: [{ $ref: '#/components/parameters/orgId' }]
+    get:
+      summary: Kalendereinträge der Firma, mit teamId die eines Teams; ohne from/to alle ab heute
+      parameters:
+        - { name: teamId, in: query, schema: { type: string, format: uuid } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses: { '200': { description: Einträge, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CalendarEntry' } } } } } }
+    post:
+      summary: Eintrag anlegen; ohne teamId für die ganze Firma (Firmen-Admins), mit teamId für ein Team (Team-Admins)
+      requestBody: { content: { application/json: { schema: { type: object, required: [from, title], properties: { teamId: { type: string, format: uuid }, from: { type: string, format: date }, to: { type: string, format: date, description: 'Standard: from' }, title: { type: string, maxLength: 100 }, note: { type: string, maxLength: 1000 } } } } } }
+      responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/CalendarEntry' } } } } }
+  /v1/calendar/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      requestBody: { content: { application/json: { schema: { type: object, properties: { from: { type: string, format: date }, to: { type: string, format: date }, title: { type: string }, note: { type: string, description: 'leer = keine Notiz' } } } } } }
+      responses: { '200': { description: Geändert, content: { application/json: { schema: { $ref: '#/components/schemas/CalendarEntry' } } } } }
+    delete: { responses: { '204': { description: Gelöscht } } }
 
 components:
   securitySchemes:
@@ -551,6 +570,17 @@ components:
         scheduled: { type: boolean }
         placeholder: { type: boolean, description: 'fiktives Mitglied ohne Anmeldung' }
         color: { type: string, example: '#4e79a7', description: 'Farbe im Plan; ohne eigene Wahl automatisch aus einer Palette' }
+    CalendarEntry:
+      type: object
+      description: Information an einem oder mehreren Tagen; steht auch als calendar im Team-Plan und in /v1/me/plan
+      properties:
+        id: { type: string }
+        teamId: { type: [string, 'null'], description: null = ganze Firma }
+        teamName: { type: [string, 'null'] }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        title: { type: string }
+        note: { type: [string, 'null'] }
     Invitation:
       type: object
       properties:

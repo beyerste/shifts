@@ -242,3 +242,9 @@ li.dragging { opacity: 0.5; }
 li.drop-target { outline: 2px dashed var(--accent, #3b6ea5); outline-offset: 2px; }
 .invitation-link { gap: 0.4rem; flex: 1 1 18rem; }
 .invitation-link input { flex: 1; min-width: 12rem; font-size: 0.85em; }
+.calendar-item { display: flex; flex-direction: column; gap: 0.15rem; }
+.calendar-note { display: block; white-space: pre-line; margin: 0; color: var(--muted); font-size: 0.9em; }
+.calendar-day { margin: 0.25rem 0 0.75rem; }
+.calendar-row .calendar-date { flex: 0 0 11rem; }
+.plan-grid td.calendar-cell { font-size: 0.8em; background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent); }
+.plan-grid td.calendar-cell .slot-button { white-space: normal; line-height: 1.2; }
