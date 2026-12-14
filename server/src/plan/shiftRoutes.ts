@@ -117,7 +117,6 @@ async function shiftFields(db: Db, teamId: string, input: v.Obj, base: ShiftFiel
   if (!f.valid_from) throw problems.invalidInput('Feld "validFrom" fehlt.')
   if (f.valid_to && f.valid_to < f.valid_from) throw problems.invalidInput('„Gültig bis“ liegt vor „gültig ab“.')
   if (f.kind === 'regular' && f.weekdays === 0) throw problems.invalidInput('Bitte mindestens einen Wochentag wählen.')
-  if (f.assignment === 'shift' && f.kind !== 'holiday') throw problems.invalidInput('„Andere Schicht“ gibt es nur bei Feiertagsschichten.')
   // Nur die Angaben behalten, die zur Besetzung passen
   if (f.assignment !== 'fixed') f.user_id = null
   if (f.assignment !== 'rotation') f.rotation_group_id = null

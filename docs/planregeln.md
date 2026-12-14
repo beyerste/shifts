@@ -135,6 +135,10 @@ Wer Spätdienst hatte, hat am nächsten Einsatztag Frühdienst (B: Mo spät, Di 
 
 Fällt die zuletzt eingeteilte Person weg, beginnt der neue Abschnitt mit der Person, die in der alten Reihenfolge als nächste dran gewesen wäre.
 
+### Schicht teilen
+
+Eine normale Schicht kann statt einer eigenen Besetzung „dieselbe Person wie Schicht X“ haben. Sie macht dann, wer X an dem Tag **tatsächlich** hat, also auch nach Tausch, Vertretung oder manueller Änderung. Ist diese Person abwesend und X ohne Vertretung, fällt die geteilte Schicht ebenso aus. Findet X an dem Tag nicht statt, ist die geteilte Schicht offen. Eine geteilte Schicht zählt nicht zur Reihenfolge der Rotation, Früh/Spät/… verschieben sich durch sie also nicht.
+
 ## 3. Feiertage
 
 Gesetzliche Feiertage NRW 2027 (alle berechnet, Ostersonntag 28.3.2027):

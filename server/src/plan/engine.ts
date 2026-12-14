@@ -278,6 +278,15 @@ export function createPlanner(rules: TeamRules) {
     }
   }
 
+  /** Normale Schicht „wie Schicht X“: wer X an dem Tag tatsächlich hat (mit Tausch, Vertretung, Änderung);
+   *  ist diese Person abwesend, gilt sie hier als geplant und fällt ebenso aus */
+  const sharedAssignee = (shift: Shift, date: IsoDate, depth: number): string | null => {
+    const source = shift.sourceShiftId ? shiftsById.get(shift.sourceShiftId) : undefined
+    if (!source || depth > 3 || source.kind !== 'regular' || !occurs(source, date, holidayOn(date))) return null
+    const e = entryFor(source, date, depth + 1)
+    return e.userId ?? e.plannedUserId
+  }
+
   /** Findet die Schicht an diesem Tag statt? */
   const occurs = (shift: Shift, date: IsoDate, holiday: Holiday | undefined): boolean => {
     if (!validOn(shift, date)) return false
@@ -316,8 +325,8 @@ export function createPlanner(rules: TeamRules) {
     }
   }
 
-  const entryFor = (shift: Shift, date: IsoDate): Entry => {
-    let userId = ruleAssignee(shift, date)
+  const entryFor = (shift: Shift, date: IsoDate, depth = 0): Entry => {
+    let userId = shift.kind === 'regular' && shift.assignment === 'shift' ? sharedAssignee(shift, date, depth) : ruleAssignee(shift, date)
     let reason: Override['reason'] | undefined
     const list = overrides.get(`${shift.id}|${date}`) ?? []
     for (const r of ORDER) {
