@@ -6,6 +6,35 @@ Schichtplanung für Teams: Webseite sowie Apps für iOS und Android mit gemeinsa
 - Regeln der Planberechnung mit Prüfwerten: [`docs/planregeln.md`](docs/planregeln.md)
 - Installation auf eigenen Servern (ohne Docker): [`infra/README.md`](infra/README.md)
 
+## Funktionen im Überblick
+
+Ausführlich mit allen Regeln: [`docs/konzept.md`](docs/konzept.md) und [`docs/planregeln.md`](docs/planregeln.md).
+
+**Rollen und Zugang**
+- System-Admin legt Firmen an, Firmen-Admins legen Teams an, Team-Admins verwalten ihr Team. Eine Person gehört zu genau einer Firma, kann aber in mehreren Teams sein; Admin-Rolle und Einplanung sind unabhängig.
+- Anmeldung mit E-Mail und Passwort oder Microsoft-Konto. Neue Personen kommen nur per Einladung; offene Einladungen zeigen den Link zum Kopieren.
+- Platzhalter für offene Stellen, die sich später durch echte Personen ersetzen lassen.
+- Deutsch und Englisch, Logo und Farben pro Firma.
+
+**Schichten und Plan**
+- Schichten mit Zeiten (auch pro Wochentag und über Mitternacht), Pausen, Wochentagen inkl. Wochenende, Gültig ab und Ablaufdatum, Markierung „wichtig“.
+- Besetzung fest, per Rotation (täglich oder wöchentlich mit Wechseltag, Richtung vorwärts oder rückwärts) oder „dieselbe Person wie eine andere Schicht“.
+- Reihenfolge der Schichten, Aufgaben und Rotationsmitglieder per Drag & Drop.
+- Feiertage nach Bundesland, eigene freie Tage, Feiertagsschichten und Feiertagsmodus pro Team.
+- Der Plan wird aus Regeln berechnet und lässt sich für jedes Datum ansehen, auch weit in der Zukunft. Änderungen ab Stichtag lassen die Vergangenheit unverändert.
+- Ansichten: Meine Schichten, Team-Plan als Tag (Zeitstrahl mit Bürozeiten), Woche (Wochenbeginn einstellbar) und Monat; Farben pro Mitglied.
+
+**Abwesenheit, Tausch und Aufgaben**
+- Urlaub mit Freigabe durch Team-Admins, Krankmeldung (wer darf, ist pro Team einstellbar), Vertretungen für wichtige Schichten.
+- Schichttausch und Übernahme zwischen Mitgliedern; Admins können Einsätze im Plan direkt ändern.
+- Aufgaben an Schichten oder Rotationen, mit optionalen Zeiten, Bestätigung per Haken und Neuverteilung bei Krankheit. Ist eine Schicht unbesetzt, geht die Aufgabe an die nächste besetzte Schicht; Admins können sie pro Tag einer anderen Person geben.
+
+**Benachrichtigungen und Datenschutz**
+- Glocke in der Webseite, E-Mail pro Anlass wählbar, Erinnerung an kommende Schichten.
+- Datenexport pro Person, Löschfristen für Abwesenheiten (Standard 24 Monate), Änderungsprotokoll.
+
+Noch nicht umgesetzt: Apps für iOS und Android mit Push-Nachrichten (Etappe 4).
+
 ## Aufbau
 
 | Ordner | Inhalt |
@@ -40,4 +69,4 @@ SHIFTS_TEST_DATABASE_URL=postgres://user:pass@localhost/shifts_test node --test 
 cd web && npx tsc && npx vitest run
 ```
 
-Ohne Mailserver landen E-Mails (Einladungen, Passwort-Links) im Protokoll der API.
+Ohne Mailserver landen E-Mails (Einladungen, Passwort-Links) im Protokoll der API. Einladungslinks lassen sich außerdem direkt bei den offenen Einladungen kopieren.
