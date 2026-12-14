@@ -224,7 +224,10 @@ label.check { display: flex; gap: 0.5rem; align-items: center; }
 .plan-grid tr.task-row td { font-size: 0.85em; }
 .order-list { margin: 0; padding-left: 1.4rem; }
 .day-row > .task-list { grid-column: 2; margin-top: 0; padding-left: 0.6rem; border-left: 3px dotted var(--border); }
-@media (max-width: 640px) { .day-row > .task-list { grid-column: 1; } }
+/* Kalendereinträge, Schichten und Aufgaben stehen alle in der rechten Spalte */
+.day-row > .calendar-day, .day-row > .entries { grid-column: 2; }
+.day-row > .calendar-day { margin: 0; }
+@media (max-width: 640px) { .day-row > .task-list, .day-row > .calendar-day, .day-row > .entries { grid-column: 1; } }
 .task-list .check { align-items: center; }
 
 /* Personen im Plan */
