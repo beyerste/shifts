@@ -448,7 +448,7 @@ describe('6. Aufgaben', () => {
     const planner = createPlanner(rules)
     const entries = planner.plan('2027-01-08', '2027-01-08').entries
     assert.equal(entries.some((e) => e.shiftId === 'frueh'), false)
-    const [t] = planner.tasks([post({ target: 'shift_rotation', rotationGroupId: null, shiftIds: ['frueh'] })], entries, '2027-01-08', '2027-01-08')
+    const [t] = planner.tasks([post({ target: 'shift_rotation', rotationGroupId: null, shiftIds: ['frueh', 'spaet'], validFrom: '2027-01-08' })], entries, '2027-01-08', '2027-01-08')
     assert.equal(t!.userId, entries.find((e) => e.shiftId === 'spaet')!.userId)
     assert.equal(t!.movedToShiftId, 'spaet')
     assert.equal(t!.reassigned, undefined)

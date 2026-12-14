@@ -394,9 +394,11 @@ export function createPlanner(rules: TeamRules) {
         // die nächste besetzte Schicht des Tages in der Reihenfolge der Schichten
         let holder: Entry | undefined = entry?.userId ? entry : undefined
         if (!holder) {
-          const at = sorted.findIndex((s) => s.id === shiftId)
-          for (let j = 1; j < sorted.length && at >= 0; j++) {
-            const next = entryOf.get(`${sorted[mod(at + j, sorted.length)]!.id}|${date}`)
+          // Bei „Schichten im Wechsel“ in der Reihenfolge der Aufgabe, sonst in der Reihenfolge der Schichtliste
+          const order = task.target === 'shift_rotation' ? task.shiftIds : sorted.map((s) => s.id)
+          const at = order.indexOf(shiftId)
+          for (let j = 1; j < order.length && at >= 0; j++) {
+            const next = entryOf.get(`${order[mod(at + j, order.length)]!}|${date}`)
             if (next?.userId) {
               holder = next
               break
