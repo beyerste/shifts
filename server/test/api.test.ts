@@ -250,6 +250,13 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     }, admin), 201)
     const day12 = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-12&to=2027-01-12`, undefined, admin)).entries
     assert.equal(day12.find((e: any) => e.shiftId === shared.id).userId, anna.id)
+    // Ablaufdatum: nach dem letzten Tag findet die Schicht nicht mehr statt; wieder entfernen geht auch
+    const ending = ok(await request('PATCH', `/v1/shifts/${shared.id}`, { validTo: '2027-01-12' }, admin))
+    assert.equal(ending.validTo, '2027-01-12')
+    const after13 = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-12&to=2027-01-13`, undefined, admin)).entries.filter((e: any) => e.shiftId === shared.id)
+    assert.deepEqual(after13.map((e: any) => e.date), ['2027-01-12'])
+    assert.equal((await request('PATCH', `/v1/shifts/${shared.id}`, { validTo: '2027-01-01' }, admin)).statusCode, 400)
+    assert.equal(ok(await request('PATCH', `/v1/shifts/${shared.id}`, { validTo: null }, admin)).validTo, null)
     assert.equal((await request('DELETE', `/v1/shifts/${shared.id}`, undefined, admin)).statusCode, 204)
     assert.equal((await request('DELETE', `/v1/shifts/${spaet.id}`, undefined, admin)).statusCode, 204)
 
