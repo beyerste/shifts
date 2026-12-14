@@ -22,6 +22,7 @@ Ausführlich mit allen Regeln: [`docs/konzept.md`](docs/konzept.md) und [`docs/p
 - Reihenfolge der Schichten, Aufgaben und Rotationsmitglieder per Drag & Drop.
 - Feiertage nach Bundesland, eigene freie Tage, Feiertagsschichten und Feiertagsmodus pro Team.
 - Der Plan wird aus Regeln berechnet und lässt sich für jedes Datum ansehen, auch weit in der Zukunft. Änderungen ab Stichtag lassen die Vergangenheit unverändert.
+- Kalender pro Firma und pro Team für Informationen an einzelnen Tagen, sichtbar im Plan und unter „Mein Plan“.
 - Ansichten: Meine Schichten, Team-Plan als Tag (Zeitstrahl mit Bürozeiten), Woche (Wochenbeginn einstellbar) und Monat; Farben pro Mitglied.
 
 **Abwesenheit, Tausch und Aufgaben**

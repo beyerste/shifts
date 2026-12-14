@@ -8,6 +8,7 @@ import { useApp } from '../state'
 import type { MyEntry, MyPlan, MyTask } from '../types'
 import { SwapDialog, SwapInbox } from './Swaps'
 import { TaskCheck, taskTimes } from './Tasks'
+import { CalendarItem, entriesOn } from './Calendar'
 
 const SPAN = 28
 
@@ -70,7 +71,8 @@ export function MyShiftsPage() {
             const entries = byDate.get(date) ?? []
             const holidays = holidayNames(date)
             const tasks = tasksByDate.get(date) ?? []
-            if (!entries.length && !holidays.length && !tasks.length) return null
+            const infos = entriesOn(plan.data?.calendar, date)
+            if (!entries.length && !holidays.length && !tasks.length && !infos.length) return null
             return (
               <li key={date} className={date === todayIso() ? 'day-row today' : 'day-row'}>
                 <div className="day-label">
@@ -81,6 +83,13 @@ export function MyShiftsPage() {
                     </span>
                   ))}
                 </div>
+                {infos.length ? (
+                  <ul className="plain stack calendar-day" aria-label={t('calendar.title')}>
+                    {infos.map((c) => (
+                      <CalendarItem key={c.id} entry={c} />
+                    ))}
+                  </ul>
+                ) : null}
                 <ul className="entries">
                   {entries.map((e) => {
                     const mine = e.userId === userId

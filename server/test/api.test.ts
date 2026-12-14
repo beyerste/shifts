@@ -162,6 +162,38 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.deepEqual(ok(await request('GET', `/v1/organizations/${org.id}`, undefined, admin)).logos, ['light'])
   })
 
+  test('Kalender pro Firma und Team: Rechte und Anzeige im Plan', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const other = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Lager' }, admin), 201)
+    const tina = await joinTeam(org.id, team.id, admin, 'tina@muster.de', 'Tina', { teamAdmin: true })
+    const max = await joinTeam(org.id, team.id, tina.token, 'max@muster.de', 'Max')
+    const cal = `/v1/organizations/${org.id}/calendar`
+    // Firmeneinträge nur Firmen-Admins, Teameinträge Team-Admins, Mitglieder nichts
+    assert.equal((await request('POST', cal, { from: '2027-01-05', title: 'Betriebsversammlung' }, tina.token)).statusCode, 403)
+    assert.equal((await request('POST', cal, { teamId: team.id, from: '2027-01-05', title: 'X' }, max.token)).statusCode, 403)
+    assert.equal((await request('POST', cal, { teamId: other.id, from: '2027-01-05', title: 'X' }, tina.token)).statusCode, 404)
+    assert.equal((await request('POST', cal, { teamId: team.id, from: '2027-01-06', to: '2027-01-05', title: 'X' }, tina.token)).statusCode, 400)
+    const firm = ok(await request('POST', cal, { from: '2027-01-05', title: 'Betriebsversammlung', note: '10 Uhr Kantine' }, admin), 201)
+    assert.equal(firm.to, '2027-01-05')
+    const own = ok(await request('POST', cal, { teamId: team.id, from: '2027-01-06', to: '2027-01-08', title: 'Audit' }, tina.token), 201)
+    ok(await request('POST', cal, { teamId: other.id, from: '2027-01-06', title: 'Inventur' }, admin), 201)
+    // Der Plan des Teams zeigt Firmen- und Teameinträge, nicht die anderer Teams
+    const plan = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-10`, undefined, max.token))
+    assert.deepEqual(plan.calendar.map((c: any) => [c.title, c.teamId]), [['Betriebsversammlung', null], ['Audit', team.id]])
+    assert.equal(plan.calendar[0].note, '10 Uhr Kantine')
+    const mine = ok(await request('GET', '/v1/me/plan?from=2027-01-07&to=2027-01-07', undefined, max.token))
+    assert.deepEqual(mine.calendar.map((c: any) => c.title), ['Audit'])
+    // Verwaltung: Liste je Ebene, ändern und löschen
+    assert.deepEqual(ok(await request('GET', `${cal}?teamId=${team.id}&from=2027-01-01&to=2027-12-31`, undefined, tina.token)).map((c: any) => c.title), ['Audit'])
+    assert.deepEqual(ok(await request('GET', `${cal}?from=2027-01-01&to=2027-12-31`, undefined, max.token)).map((c: any) => c.title), ['Betriebsversammlung'])
+    assert.equal((await request('PATCH', `/v1/calendar/${firm.id}`, { title: 'X' }, tina.token)).statusCode, 403)
+    const changed = ok(await request('PATCH', `/v1/calendar/${own.id}`, { title: 'Audit (extern)', note: '' }, tina.token))
+    assert.deepEqual([changed.title, changed.from, changed.to, changed.note], ['Audit (extern)', '2027-01-06', '2027-01-08', null])
+    ok(await request('DELETE', `/v1/calendar/${own.id}`, undefined, tina.token), 204)
+    assert.equal((await request('DELETE', `/v1/calendar/${own.id}`, undefined, tina.token)).statusCode, 404)
+  })
+
   test('Teams, Rollen und Trennung der Firmen', async () => {
     const { org, admin } = await company()
     const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)

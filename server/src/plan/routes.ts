@@ -9,6 +9,7 @@ import { loadTeamRules, teamRegion } from './load.ts'
 import { memberColor } from '../teams/colors.ts'
 import { notify } from '../notify/notify.ts'
 import { teamTasks } from '../tasks/routes.ts'
+import { loadCalendar } from '../calendar/routes.ts'
 
 /** Höchstens etwas mehr als ein Jahr auf einmal */
 const MAX_DAYS = 400
@@ -61,6 +62,8 @@ export async function teamPlan(app: FastifyInstance, team: TeamRow, from: string
     members,
     absences,
     tasks,
+    // Kalendereinträge der Firma und des Teams
+    calendar: await loadCalendar(db, team.organization_id, [team.id], from, to),
   }
 }
 
@@ -129,7 +132,8 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
     entries.sort((a, b) => a.start.localeCompare(b.start))
     // Stabil nach Datum: innerhalb eines Tages bleibt die Reihenfolge der Aufgaben im Team erhalten
     tasks.sort((a, b) => a.date.localeCompare(b.date))
-    return { from, to, entries, tasks, holidays, teams: teams.map((t) => ({ id: t.id, name: t.name, color: t.color })) }
+    const calendar = actor.organizationId ? await loadCalendar(db, actor.organizationId, teams.map((t) => t.id), from, to) : []
+    return { from, to, entries, tasks, holidays, calendar, teams: teams.map((t) => ({ id: t.id, name: t.name, color: t.color })) }
   })
 
   /** Manuelle Änderung eines Einsatzes durch Team-Admins (userId null = niemand) */

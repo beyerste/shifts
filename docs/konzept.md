@@ -194,6 +194,12 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - **Blick in die Zukunft:** In jeder Ansicht lässt sich ein beliebiges Datum wählen, auch Monate oder Jahre voraus. Gezeigt wird der Stand nach heutigem Wissen (Regeln, Feiertage, bekannte Tausche und Abwesenheiten); spätere Änderungen sind darin natürlich nicht enthalten.
 - **Admin-Übersicht:** offene Urlaubsanträge, Krankmeldungen, unbesetzte wichtige Schichten.
 
+### Kalender
+
+- Pro Firma und pro Team gibt es einen Kalender für Informationen an einzelnen Tagen oder Zeiträumen, z. B. Betriebsversammlung, Inventur oder Schulung. Ein Eintrag hat Datum (optional bis), Titel und eine Notiz.
+- Firmeneinträge legen Firmen-Admins an (Firma → Kalender), Teameinträge die Team-Admins (Team-Verwaltung → Kalender).
+- Die Einträge erscheinen im Team-Plan: in der Tagesansicht unter dem Datum, in Woche und Monat als eigene Zeile „Kalender“ (Klick zeigt die Notiz). Unter „Mein Plan“ erscheinen die Einträge der Firma und aller eigenen Teams.
+
 ### Benachrichtigungen
 
 - Jede Nachricht erscheint in der Webseite unter der Glocke. Pro Anlass wählt jede Person, ob sie zusätzlich eine E-Mail bekommt (später auch Push in den Apps). Standard: E-Mail an, Erinnerung an kommende Schichten aus.

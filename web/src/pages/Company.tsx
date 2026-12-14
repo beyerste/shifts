@@ -8,9 +8,10 @@ import { Link, navigate } from '../router'
 import { useApp } from '../state'
 import type { AuditEntry, CustomHoliday, InviteResult, Organization, OrgUser, Regions, Team } from '../types'
 import { HolidayRegionSelect } from './TeamAdmin'
+import { CalendarManager } from './Calendar'
 
-type Tab = 'teams' | 'people' | 'settings' | 'branding' | 'holidays' | 'audit'
-const TABS: Tab[] = ['teams', 'people', 'settings', 'branding', 'holidays', 'audit']
+type Tab = 'teams' | 'people' | 'settings' | 'branding' | 'holidays' | 'calendar' | 'audit'
+const TABS: Tab[] = ['teams', 'people', 'settings', 'branding', 'holidays', 'calendar', 'audit']
 
 export function CompanyPage() {
   const { t } = useI18n()
@@ -30,6 +31,7 @@ export function CompanyPage() {
         {tab === 'settings' ? <SettingsTab org={org} /> : null}
         {tab === 'branding' ? <BrandingTab org={org} /> : null}
         {tab === 'holidays' ? <CompanyHolidaysTab org={org} /> : null}
+        {tab === 'calendar' ? <CalendarManager orgId={org.id} /> : null}
         {tab === 'audit' ? <AuditTab org={org} /> : null}
       </div>
     </section>
