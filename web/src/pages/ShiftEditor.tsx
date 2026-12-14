@@ -5,16 +5,16 @@ import { formatDate, todayIso, weekdayNames } from '../dates'
 import { localized, useI18n } from '../i18n'
 import type { DayTime, Holiday, Member, RotationGroup, Shift, Team } from '../types'
 
-type Draft = Omit<Shift, 'id' | 'validTo' | 'breaks'> & { breakMinutes: number }
+type Draft = Omit<Shift, 'id' | 'breaks'> & { breakMinutes: number }
 
 const NEW_SHIFT: Draft = {
   name: '', color: '#3b6ea5', kind: 'regular', startTime: '08:00', endTime: '16:00', weekdays: 31, dayTimes: [], breakMinutes: 0,
-  validFrom: todayIso(), critical: false, onHoliday: 'skip', holidayScope: 'all', holidayKeys: [], holidayWorks: true,
+  validFrom: todayIso(), validTo: null, critical: false, onHoliday: 'skip', holidayScope: 'all', holidayKeys: [], holidayWorks: true,
   assignment: 'none', userId: null, rotationGroupId: null, sourceShiftId: null, rotationOffset: 0,
 }
 
 function toDraft(s: Shift): Draft {
-  const { id: _id, validTo: _to, breaks, ...rest } = s
+  const { id: _id, breaks, ...rest } = s
   return { ...rest, breakMinutes: breaks.reduce((sum, b) => sum + b.minutes, 0) }
 }
 
@@ -229,8 +229,11 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
       breaks: breakMinutes > 0 ? [{ minutes: breakMinutes }] : [],
       ...(props.shift ? (running ? { effectiveFrom } : { validFrom }) : { kind, validFrom }),
     }
+    // Nur das Ablaufdatum geändert: direkt an der Fassung, ohne neue Fassung ab Stichtag
+    const onlyEnd = !!props.shift && JSON.stringify({ ...d, validTo: null }) === JSON.stringify({ ...props.initial, validTo: null })
     void action.run(async () => {
-      if (props.shift) await patch(`/v1/shifts/${props.shift.id}`, body)
+      if (props.shift && onlyEnd) await patch(`/v1/shifts/${props.shift.id}`, { validTo: d.validTo })
+      else if (props.shift) await patch(`/v1/shifts/${props.shift.id}`, body)
       else await post(`/v1/teams/${props.team.id}/shifts`, body)
       props.onSaved()
     })
@@ -386,6 +389,9 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
             <input type="date" required value={d.validFrom} onChange={(e) => set('validFrom', e.target.value)} />
           </Field>
         )}
+        <Field label={t('shift.validTo')} hint={t('shift.validToHint')}>
+          <input type="date" min={running ? effectiveFrom : d.validFrom} value={d.validTo ?? ''} onChange={(e) => set('validTo', e.target.value || null)} />
+        </Field>
         <ErrorMessage error={action.error} />
         <div className="actions">
           <button type="button" className="secondary" onClick={props.onClose}>
