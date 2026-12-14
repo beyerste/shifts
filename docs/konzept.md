@@ -67,6 +67,8 @@ Eine Person gehört zu genau **einer Firma**, kann dort aber in **mehreren Teams
 
 - Anmeldung mit **E-Mail und Passwort** oder mit einem **Microsoft-Konto** (Entra ID, Arbeits- und private Konten). Ein Konto kann beide Wege verknüpfen.
 - Neue Personen kommen **nur über eine Einladung** in eine Firma: Ein Admin gibt die E-Mail-Adresse ein, die Person bekommt einen Link und registriert sich darüber (oder meldet sich mit Microsoft an). So ist jede Person sofort der richtigen Firma zugeordnet.
+- Offene Einladungen zeigen den Link aus der E-Mail mit „Link kopieren“, damit ein Admin ihn auch ohne Mailserver weitergeben kann. Der Link gilt nur einmal und nur, bis die Einladung abläuft. Für Einladungen von vor dieser Funktion lässt sich ein neuer Link erzeugen, der den aus der E-Mail ersetzt.
+- Ist die Adresse schon ein Konto derselben Firma, wird die Person direkt ins Team eingetragen und bekommt nur einen Hinweis.
 - Wie bei Pfadra: kurzlebiges Zugangstoken (JWT) plus Refresh-Token, Passwörter als scrypt-Hash, E-Mail-Bestätigung, „Passwort vergessen“.
 
 ### Platzhalter (fiktive Mitglieder)
@@ -91,8 +93,9 @@ Eine Schicht hat:
 - Name, Farbe, Start- und Endzeit (darf über Mitternacht gehen), Wochentage (beliebig, auch Samstag und Sonntag)
 - Arbeitszeiten wahlweise pro Wochentag, z. B. Mo–Do 06:00–14:00 und Fr 06:00–12:00
 - optional Pausen (Dauer oder feste Uhrzeit)
-- Gültig von / bis (Enddatum optional)
-- Besetzung: **fest zugewiesen** (eine Person) oder **Rotation** (eine Rotationsgruppe)
+- Gültig ab und **Ablaufdatum** (optional, im Dialog einstellbar; ab dem Folgetag entfällt die Schicht)
+- Besetzung: **fest zugewiesen** (eine Person), **Rotation** (eine Rotationsgruppe) oder **dieselbe Person wie eine andere Schicht** (geteilte Schicht: wer an dem Tag die andere Schicht tatsächlich hat, auch nach Tausch oder Vertretung, hat auch diese; sie zählt nicht in der Rotation mit)
+- Position in der Schichtliste (Drag & Drop): bestimmt die Reihenfolge im Plan und den Versatz in Rotationen
 - Markierung **„wichtig“**: Diese Schicht darf nicht unbesetzt bleiben
 - Verhalten an Feiertagen (nur im Team-Modus „pro Schicht“): entfällt oder findet statt
 
@@ -144,14 +147,17 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 
 ### Aufgaben
 
-- Name, Beschreibung, Wochentage bzw. Rhythmus, gültig von / bis.
+- Name, Beschreibung, Wochentage bzw. Rhythmus, gültig ab und optional ein **Ablaufdatum**.
+- Optional **Anfangs- und Endzeit**; die Tagesansicht zeigt die Aufgabe dann als Balken bei der zuständigen Person.
+- Reihenfolge per Drag & Drop, so erscheinen die Aufgaben auch im Plan.
 - Zuordnung:
   - an **eine Schicht**: wer die Schicht hat, hat die Aufgabe, oder
   - an **eine Rotation**: Die Rotation kann Personen oder Schichten enthalten. Beispiel: „Montag Frühdienst, Dienstag Spätdienst, …“ oder „Anna, Ben, Clara, …“.
 - Wer zuständig ist, berechnet die API wie den Plan, gespeichert werden nur die Regeln und die Haken:
   - **Rotation von Personen:** wechselt an jedem Tag, an dem die Aufgabe fällig ist. Ist die Person abwesend, übernimmt die nächste anwesende Person der Gruppe (als „Vertretung“ markiert).
-  - **Schicht:** Hat die Schicht eine Vertretung, hat diese die Aufgabe; fällt die Schicht ohne Vertretung aus, bleibt die Aufgabe offen.
-  - **Rotation von Schichten:** an jedem fälligen Tag die nächste Schicht der Reihenfolge; wer diese Schicht hat, hat die Aufgabe.
+  - **Schicht:** Hat die Schicht eine Vertretung, hat diese die Aufgabe. Ist die Schicht an dem Tag unbesetzt oder findet nicht statt, geht die Aufgabe an die nächste besetzte Schicht in der Schichtliste des Teams.
+  - **Rotation von Schichten:** an jedem fälligen Tag die nächste Schicht der Reihenfolge; wer diese Schicht hat, hat die Aufgabe. Ist diese Schicht unbesetzt oder findet an dem Tag nicht statt, geht die Aufgabe an die nächste besetzte Schicht in der Reihenfolge der Aufgabe.
+- **Von Hand umverteilen:** Ein Team-Admin kann eine Aufgabe an einem einzelnen Tag im Plan einer anderen Person geben oder die Zuweisung zurücksetzen. Das gilt nur für diesen Tag, die Regel bleibt.
   - An Feiertagen entfällt eine Aufgabe, außer „auch an Feiertagen“ ist eingeschaltet.
 - Wird eine Schicht ab einem Stichtag geändert, hängen ihre Aufgaben an der neuen Fassung.
 - **Bestätigung pro Aufgabe einstellbar:** Ist sie eingeschaltet, muss die zuständige Person die Aufgabe als erledigt abhaken. Abhaken kann die zuständige Person oder ein Team-Admin, frühestens am Tag selbst. Nicht bestätigte Aufgaben der letzten 14 Tage erscheinen im Reiter „Aufgaben“ der Team-Verwaltung. Ist sie aus, wird die Aufgabe nur angezeigt.
@@ -183,7 +189,8 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 ### Ansichten
 
 - **Meine Schichten:** Liste und Kalender der eigenen Einsätze über alle Teams, mit Aufgaben.
-- **Team-Übersicht:** Tages-, Wochen- und Monatsansicht aller Einsätze, Abwesenheiten und unbesetzten Schichten. Unter den Schichten stehen unter „Abwesend“ die eingeplanten Personen, die Urlaub haben oder krank sind. Ob Urlaub oder krank, sehen nur Team-Admins und die Person selbst, alle anderen sehen „abwesend“. Die Tagesansicht zeigt die Schichten als Balken auf einem Zeitstrahl von 0 bis 24 Uhr, mit einer Linie für die aktuelle Uhrzeit (Zeitzone der Firma); Nachtdienste vom Vortag erscheinen mit ihrem Rest.
+- **Team-Übersicht:** Tages-, Wochen- und Monatsansicht aller Einsätze, Abwesenheiten und unbesetzten Schichten. Unter den Schichten stehen unter „Abwesend“ die eingeplanten Personen, die Urlaub haben oder krank sind. Ob Urlaub oder krank, sehen nur Team-Admins und die Person selbst, alle anderen sehen „abwesend“. Die Tagesansicht zeigt die Schichten als Balken auf einem Zeitstrahl von 0 bis 24 Uhr, mit einer Linie für die aktuelle Uhrzeit (Zeitzone der Firma); Nachtdienste vom Vortag erscheinen mit ihrem Rest. Die Zeiten stehen links unter dem Schichtnamen. Zeiten außerhalb der **Bürozeiten** des Teams sind schattiert.
+- **Team-Einstellungen:** Arbeitstage für die Urlaubszählung, Feiertagsmodus und Region, wer krankmelden darf, **Wochenbeginn** der Wochenansicht (Standard Montag) und **Bürozeiten** (optional pro Wochentag).
 - **Blick in die Zukunft:** In jeder Ansicht lässt sich ein beliebiges Datum wählen, auch Monate oder Jahre voraus. Gezeigt wird der Stand nach heutigem Wissen (Regeln, Feiertage, bekannte Tausche und Abwesenheiten); spätere Änderungen sind darin natürlich nicht enthalten.
 - **Admin-Übersicht:** offene Urlaubsanträge, Krankmeldungen, unbesetzte wichtige Schichten.
 
