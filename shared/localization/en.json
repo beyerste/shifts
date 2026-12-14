@@ -462,6 +462,7 @@
   "task.title": "Tasks",
   "task.unconfirmed": "Not ticked off yet",
   "task.unconfirmedHint": "Tasks requiring a tick from the last 14 days that nobody has marked as done.",
+  "task.validToHint": "Last day the task is due. Empty = no end.",
   "team.delete": "Delete team",
   "team.deleteConfirm": "Delete team \"{name}\" with all shifts and its plan?",
   "team.holidayMode": "Public holiday handling",
