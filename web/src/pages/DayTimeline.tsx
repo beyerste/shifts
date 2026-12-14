@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { addDays, timeOf } from '../dates'
+import { addDays, timeOf, weekday } from '../dates'
 import { useI18n } from '../i18n'
-import type { Entry, PlannedTask, TeamPlan } from '../types'
+import type { Entry, OfficeDay, PlannedTask, TeamPlan } from '../types'
 
 const DAY_MINUTES = 24 * 60
 
@@ -71,10 +71,12 @@ export type DayTimelineProps = {
   meId: string
   admin: boolean
   onEdit: (e: Entry) => void
+  /** Bürozeiten des Teams; leer = keine Schattierung */
+  officeHours?: OfficeDay[]
 }
 
 /** Tagesansicht: jede Schicht als Balken auf einem Zeitstrahl von 0 bis 24 Uhr, mit Markierung für „jetzt“ */
-export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, onEdit }: DayTimelineProps) {
+export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, onEdit, officeHours = [] }: DayTimelineProps) {
   const { t } = useI18n()
   const now = useNow(timezone)
   const yesterday = addDays(day, -1)
@@ -83,6 +85,13 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
   const shiftRows = plan.shifts.map((s) => ({ shift: s, entries: visible.filter((e) => e.shiftId === s.id) })).filter((r) => r.entries.length)
   const hours = Array.from({ length: 13 }, (_, i) => i * 2)
   const showNow = now.date === day
+  // Außerhalb der Bürozeiten anders hinterlegen; an geschlossenen Tagen den ganzen Tag
+  const office = officeHours.length ? officeHours.find((d) => d.weekday === weekday(day)) ?? null : undefined
+  const offRanges: [number, number][] =
+    office === undefined ? [] : office === null ? [[0, DAY_MINUTES]] : [[0, toMinutes(office.startTime)], [toMinutes(office.endTime), DAY_MINUTES]]
+  const offHours = offRanges
+    .filter(([a, b]) => b > a)
+    .map(([a, b]) => <span key={a} className="timeline-off" style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)})` }} aria-hidden="true" />)
 
   // Aufgaben mit Zeiten erscheinen in der Zeile der Schicht, die die zuständige Person an dem Tag hat
   const timedTasks = (plan.tasks ?? []).filter((x) => x.date === day && x.startTime && x.endTime)
@@ -160,6 +169,7 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
             </span>
           </div>
           <div className="timeline-track" role="cell">
+            {offHours}
             {showNow ? <span className="timeline-now" style={{ left: pct(now.minutes) }} aria-hidden="true" /> : null}
             {entries.map((e) => {
               const start = minutesFrom(e.start, day)
@@ -208,6 +218,7 @@ export function DayTimeline({ day, plan, timezone, names, colors, meId, admin, o
             {t('plan.otherTasks')}
           </div>
           <div className="timeline-track" role="cell">
+            {offHours}
             {showNow ? <span className="timeline-now" style={{ left: pct(now.minutes) }} aria-hidden="true" /> : null}
             {chips(otherTasks, true)}
           </div>

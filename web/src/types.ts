@@ -45,6 +45,7 @@ export type Team = {
   workdays: number
   /** erster Tag der Wochenansicht, 0 = Montag … 6 = Sonntag */
   weekStart: number
+  officeHours?: OfficeDay[]
   sickReportPolicy: SickPolicy
   admin?: boolean
   member?: boolean
@@ -261,3 +262,5 @@ export type Swap = {
   answeredAt: string | null
   items: SwapItem[]
 }
+
+export type OfficeDay = { weekday: number; startTime: string; endTime: string }

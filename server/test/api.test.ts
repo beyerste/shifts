@@ -162,6 +162,12 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     // Team-Admin ändert Einstellungen
     const patched = ok(await request('PATCH', `/v1/teams/${team.id}`, { holidayMode: 'per_shift', workdays: 63, weekStart: 6, sickReportPolicy: 'admins' }, tina.token))
     assert.deepEqual([patched.holidayMode, patched.workdays, patched.weekStart, patched.sickReportPolicy], ['per_shift', 63, 6, 'admins'])
+    assert.deepEqual(patched.officeHours, [])
+    const office = [{ weekday: 4, startTime: '08:00', endTime: '14:00' }, { weekday: 0, startTime: '08:00', endTime: '17:00' }]
+    assert.deepEqual(ok(await request('PATCH', `/v1/teams/${team.id}`, { officeHours: office }, tina.token)).officeHours, [office[1], office[0]])
+    assert.equal((await request('PATCH', `/v1/teams/${team.id}`, { officeHours: [{ weekday: 1, startTime: '17:00', endTime: '08:00' }] }, tina.token)).statusCode, 400)
+    assert.equal((await request('PATCH', `/v1/teams/${team.id}`, { officeHours: [office[0], office[0]] }, tina.token)).statusCode, 400)
+    assert.deepEqual(ok(await request('PATCH', `/v1/teams/${team.id}`, { officeHours: [] }, tina.token)).officeHours, [])
 
     // Zweite Firma sieht nichts von der ersten
     const other = await company('Andere AG', 'paul@andere.de')

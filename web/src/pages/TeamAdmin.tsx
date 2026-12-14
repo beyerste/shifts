@@ -5,7 +5,7 @@ import { formatDate, todayIso, weekdayNames } from '../dates'
 import { localized, useI18n } from '../i18n'
 import { Link, navigate, useLocation } from '../router'
 import { useApp } from '../state'
-import type { CustomHoliday, Holiday, HolidayMode, Invitation, InviteResult, Member, Regions, SickPolicy, Team } from '../types'
+import type { CustomHoliday, Holiday, HolidayMode, Invitation, InviteResult, Member, OfficeDay, Regions, SickPolicy, Team } from '../types'
 import { RotationsTab, ShiftsTab } from './ShiftEditor'
 import { AbsencesTab } from './Absences'
 import { SwapsTab } from './Swaps'
@@ -466,6 +466,23 @@ function SettingsTab({ team, onSaved }: { team: Team; onSaved: (t: Team) => void
   const { me, reload } = useApp()
   const [name, setName] = useState(team.name)
   const [weekStart, setWeekStart] = useState(team.weekStart ?? 0)
+  const initialOffice = team.officeHours ?? []
+  const [officeOn, setOfficeOn] = useState(initialOffice.length > 0)
+  const [officeStart, setOfficeStart] = useState(initialOffice[0]?.startTime ?? '08:00')
+  const [officeEnd, setOfficeEnd] = useState(initialOffice[0]?.endTime ?? '17:00')
+  const [officeDays, setOfficeDays] = useState(initialOffice.length ? initialOffice.reduce((m, d) => m | (1 << d.weekday), 0) : team.workdays)
+  const [officePerDay, setOfficePerDay] = useState(initialOffice.some((d) => d.startTime !== initialOffice[0]!.startTime || d.endTime !== initialOffice[0]!.endTime))
+  const [officeTimes, setOfficeTimes] = useState<Record<number, { startTime: string; endTime: string }>>(
+    Object.fromEntries(initialOffice.map((d) => [d.weekday, { startTime: d.startTime, endTime: d.endTime }])),
+  )
+  const officeHours = (): OfficeDay[] =>
+    officeOn
+      ? [0, 1, 2, 3, 4, 5, 6]
+          .filter((i) => officeDays & (1 << i))
+          .map((i) => ({ weekday: i, ...(officePerDay && officeTimes[i] ? officeTimes[i]! : { startTime: officeStart, endTime: officeEnd }) }))
+      : []
+  const setDayTime = (i: number, key: 'startTime' | 'endTime', value: string) =>
+    setOfficeTimes((x) => ({ ...x, [i]: { ...(x[i] ?? { startTime: officeStart, endTime: officeEnd }), [key]: value } }))
   const [color, setColor] = useState(team.color)
   const [subdivision, setSubdivision] = useState(team.holidaySubdivision)
   const [holidayMode, setHolidayMode] = useState<HolidayMode>(team.holidayMode)
@@ -477,7 +494,7 @@ function SettingsTab({ team, onSaved }: { team: Team; onSaved: (t: Team) => void
     e.preventDefault()
     setSaved(false)
     void action.run(async () => {
-      onSaved(await patch<Team>(`/v1/teams/${team.id}`, { name, color, holidaySubdivision: subdivision, holidayMode, workdays, weekStart, sickReportPolicy: sickPolicy }))
+      onSaved(await patch<Team>(`/v1/teams/${team.id}`, { name, color, holidaySubdivision: subdivision, holidayMode, workdays, weekStart, officeHours: officeHours(), sickReportPolicy: sickPolicy }))
       setSaved(true)
       await reload()
     })
@@ -527,6 +544,50 @@ function SettingsTab({ team, onSaved }: { team: Team; onSaved: (t: Team) => void
       <Field label={t('team.workdays')} hint={t('team.workdaysHint')}>
         <WeekdayPicker value={workdays} onChange={(v) => v && setWorkdays(v)} />
       </Field>
+      <fieldset className="stack">
+        <legend>{t('team.officeHours')}</legend>
+        <Check label={t('team.officeHoursOn')} checked={officeOn} onChange={setOfficeOn} />
+        {officeOn ? (
+          <>
+            <WeekdayPicker value={officeDays} onChange={(v) => v && setOfficeDays(v)} />
+            {officePerDay ? null : (
+              <div className="inline">
+                <Field label={t('shift.start')}>
+                  <input type="time" required value={officeStart} onChange={(e) => setOfficeStart(e.target.value)} />
+                </Field>
+                <Field label={t('shift.end')}>
+                  <input type="time" required value={officeEnd} onChange={(e) => setOfficeEnd(e.target.value)} />
+                </Field>
+              </div>
+            )}
+            <Check label={t('team.officePerDay')} checked={officePerDay} onChange={setOfficePerDay} />
+            {officePerDay ? (
+              <table className="list day-times">
+                <tbody>
+                  {weekdayNames(locale)
+                    .map((name, i) => ({ name, i }))
+                    .filter(({ i }) => officeDays & (1 << i))
+                    .map(({ name, i }) => {
+                      const x = officeTimes[i] ?? { startTime: officeStart, endTime: officeEnd }
+                      return (
+                        <tr key={i}>
+                          <td>{name}</td>
+                          <td>
+                            <input type="time" required aria-label={`${name} ${t('shift.start')}`} value={x.startTime} onChange={(e) => setDayTime(i, 'startTime', e.target.value)} />
+                          </td>
+                          <td>
+                            <input type="time" required aria-label={`${name} ${t('shift.end')}`} value={x.endTime} onChange={(e) => setDayTime(i, 'endTime', e.target.value)} />
+                          </td>
+                        </tr>
+                      )
+                    })}
+                </tbody>
+              </table>
+            ) : null}
+            <p className="muted small">{t('team.officeHoursHint')}</p>
+          </>
+        ) : null}
+      </fieldset>
       <fieldset className="stack">
         <legend>{t('team.sickPolicy')}</legend>
         {(['members', 'self_and_admins', 'admins'] as const).map((p) => (

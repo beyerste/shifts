@@ -121,6 +121,7 @@ export function TeamPlanPage({ teamId }: { teamId: string }) {
             meId={me!.user.id}
             admin={admin}
             onEdit={setEditing}
+            officeHours={team.data?.officeHours ?? []}
           />
           {freeToday.length ? (
             <div className="stack day-section">
