@@ -115,3 +115,20 @@ export const post = <T>(path: string, body?: unknown) => api<T>('POST', path, bo
 export const patch = <T>(path: string, body: unknown) => api<T>('PATCH', path, body)
 export const put = <T>(path: string, body: unknown) => api<T>('PUT', path, body)
 export const del = <T = void>(path: string) => api<T>('DELETE', path)
+
+/** Datei von der API laden (mit Anmeldung) und im Browser speichern; Dateiname aus Content-Disposition */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const send = () => fetch(path, { headers: { 'x-shifts-client': 'web', ...(session ? { authorization: `Bearer ${session.accessToken}` } : {}) } })
+  let res = await send()
+  if (res.status === 401 && session && (await refresh())) res = await send()
+  if (!res.ok) throw await toError(res)
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

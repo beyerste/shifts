@@ -64,3 +64,16 @@ export function hours(minutes: number): string {
   const m = minutes % 60
   return m ? `${h}:${String(m).padStart(2, '0')} h` : `${h} h`
 }
+
+/** Kalenderwoche nach ISO 8601 */
+export function isoWeek(date: string): number {
+  const thursday = addDays(date, 3 - weekday(date))
+  const jan1 = `${thursday.slice(0, 4)}-01-01`
+  return Math.floor((Date.parse(`${thursday}T00:00:00Z`) - Date.parse(`${jan1}T00:00:00Z`)) / DAY / 7) + 1
+}
+
+/** Erster Tag des Quartals */
+export function quarterStart(date: string): string {
+  const m = Number(date.slice(5, 7))
+  return `${date.slice(0, 4)}-${String(m - ((m - 1) % 3)).padStart(2, '0')}-01`
+}

@@ -11,9 +11,10 @@ import { AbsencesTab } from './Absences'
 import { SwapsTab } from './Swaps'
 import { TasksTab } from './Tasks'
 import { CalendarManager } from './Calendar'
+import { ReportsTab } from './Reports'
 
-type Tab = 'members' | 'absences' | 'swaps' | 'shifts' | 'rotations' | 'tasks' | 'holidays' | 'calendar' | 'settings'
-const TABS: Tab[] = ['members', 'absences', 'swaps', 'shifts', 'rotations', 'tasks', 'holidays', 'calendar', 'settings']
+type Tab = 'members' | 'absences' | 'swaps' | 'shifts' | 'rotations' | 'tasks' | 'holidays' | 'calendar' | 'reports' | 'settings'
+const TABS: Tab[] = ['members', 'absences', 'swaps', 'shifts', 'rotations', 'tasks', 'holidays', 'calendar', 'reports', 'settings']
 
 export function TeamAdminPage({ teamId }: { teamId: string }) {
   const { t } = useI18n()
@@ -52,6 +53,7 @@ export function TeamAdminPage({ teamId }: { teamId: string }) {
         {tab === 'tasks' ? <TasksTab team={team.data} members={members.data} /> : null}
         {tab === 'holidays' ? <HolidaysTab team={team.data} /> : null}
         {tab === 'calendar' ? <CalendarManager orgId={team.data.organizationId} teamId={team.data.id} /> : null}
+        {tab === 'reports' ? <ReportsTab team={team.data} members={members.data} /> : null}
         {tab === 'settings' ? <SettingsTab team={team.data} onSaved={team.setData} /> : null}
       </div>
     </section>

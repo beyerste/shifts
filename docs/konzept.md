@@ -206,6 +206,15 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - Der Link enthält einen zufälligen Schlüssel, eine Anmeldung ist nicht nötig. „Neuer Link“ macht den bisherigen ungültig, „Ausschalten“ beendet das Abo.
 - Kalender-Programme holen Änderungen selbst ab, je nach Programm im Abstand von Minuten bis Stunden.
 
+### Auswertung und Export
+
+- Team-Admins (und Firmen-Admins) finden in der Team-Verwaltung den Reiter „Auswertung“. Zeitraum: Woche (nach Wochenbeginn des Teams), Monat, Quartal, Jahr mit Vor/Zurück, oder frei gewählt (höchstens 400 Tage). Optional eingeschränkt auf eine Schicht oder eine Person.
+- **Nach Schichten:** Tage, besetzt, offen, ausgefallen (Person abwesend), unbesetzt (wichtig), Stunden, Änderungen (Vertretung, Tausch, manuell) und wer die Schicht wie oft hatte.
+- **Nach Personen:** Einsätze, Stunden, Wochenend- und Feiertagseinsätze, Vertretungen, Tausch, ausgefallene Einsätze, Urlaubs- und Krankheitstage, erledigte Aufgaben und Einsätze je Schicht.
+- **Einsätze:** jeder Einsatz mit Datum, Zeit, Stunden, Person, eingeteilter Person, Status, Änderung und Abwesenheit.
+- Grundlage ist der berechnete Plan mit allen Ausnahmen. Stunden ohne Pausen, nur besetzte Einsätze. Urlaubs- und Krankheitstage zählen wie beim Urlaubsantrag nach den Arbeitstagen des Teams ohne Feiertage, gekürzt auf den Zeitraum.
+- Export: Excel (.xlsx, ein Blatt je Ansicht, echte Zahlen und Daten, Filter), CSV (angezeigte Ansicht; deutsch mit Semikolon und Dezimalkomma, UTF-8), PDF (A4 quer, angezeigte Ansicht mit Zusammenfassung) und JSON. Erzeugt werden die Dateien im Server ohne zusätzliche Bibliotheken.
+
 ### Benachrichtigungen
 
 - Jede Nachricht erscheint in der Webseite unter der Glocke. Pro Anlass wählt jede Person, ob sie zusätzlich eine E-Mail bekommt (später auch Push in den Apps). Standard: E-Mail an, Erinnerung an kommende Schichten aus.
@@ -219,7 +228,6 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 Nicht Teil der ersten Etappen, aber im Datenmodell berücksichtigt:
 
 - **Kalender-Abo (iCal):** eigene Schichten im Kalender des Handys oder in Outlook
-- **Arbeitszeitsumme** pro Person und Monat (aus Schichten minus Pausen)
 - **Wunsch- und Sperrzeiten** der Mitglieder, als Hinweis für Admins
 - **Änderungsverlauf** pro Einsatz (wer hat wann was geändert)
 - **PDF-Export** des Plans für den Aushang
