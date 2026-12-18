@@ -268,10 +268,14 @@ export function createPlanner(rules: TeamRules) {
         return group ? rotationAssignee(group, shift, shift.kind === 'regular' ? Math.max(0, rotationOffsetOf(shift, date)) : 0, date) : null
       }
       case 'shift': {
-        // Wer die angegebene Schicht an diesem Tag ohne Feiertag gehabt hätte
+        // Wer die angegebene Schicht an diesem Tag ohne Feiertag gehabt hätte. Findet sie an dem Wochentag
+        // nie statt (z. B. Feiertag am Samstag, Schicht nur Mo–Fr): wer sie am letzten Einsatztag davor hatte
         const source = shift.sourceShiftId ? shiftsById.get(shift.sourceShiftId) : undefined
-        if (!source || depth > 3 || source.kind !== 'regular' || !validOn(source, date) || !hasWeekday(source.weekdays, date)) return null
-        return ruleAssignee(source, date, depth + 1)
+        if (!source || depth > 3 || source.kind !== 'regular' || !source.weekdays) return null
+        let day = date
+        while (!hasWeekday(source.weekdays, day)) day = addDays(day, -1)
+        if (!validOn(source, day)) return null
+        return ruleAssignee(source, day, depth + 1)
       }
       default:
         return null

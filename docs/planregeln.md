@@ -178,7 +178,9 @@ Frühdienst Mo–Fr wie in Abschnitt 2 (A, B, C ab 4.1.2027), Ostermontag 29.3.2
 | Feiertag | Frühdienst hätte | Feiertagsbereitschaft |
 | --- | --- | --- |
 | Mo 29.3. (60 Einsatztage seit 4.1., 60 mod 3 = 0) | A | A |
-| Sa 1.5. (Frühdienst nur Mo–Fr) | niemand | entfällt; wäre sie „wichtig“, ist sie unbesetzt |
+| Sa 1.5. (Frühdienst nur Mo–Fr) | – | A (hatte am Fr 30.4. Frühdienst: 84 Einsatztage, 84 mod 3 = 0) |
+
+Findet die angegebene Schicht an dem Wochentag des Feiertags gar nicht statt (z. B. Feiertag am Samstag, Schicht nur Mo–Fr), übernimmt, wer sie **am letzten Einsatztag davor** gehabt hätte. Bei wöchentlicher Rotation ist das die Person der laufenden Woche. Gab es davor noch keinen Einsatztag (Schicht beginnt erst später), bleibt die Feiertagsschicht offen bzw. ist als „wichtig“ unbesetzt.
 
 **Feiertagsrotation:** Feiertagsbereitschaft, Rotation A, B, gezählt in Feiertagen, Start 1.1.2027, gilt für alle Feiertage (auch am Wochenende):
 
