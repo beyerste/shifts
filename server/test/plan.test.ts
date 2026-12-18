@@ -271,16 +271,18 @@ describe('3. Feiertage', () => {
       const rules = team({ shifts: [shift({ id: 'frueh' }), bereitschaft({ assignment: 'shift', sourceShiftId: 'frueh', rotationGroupId: null })] })
       const r = who(rules, 'fb', '2027-03-29', '2027-05-01')
       assert.equal(r['2027-03-29'], A)
-      // 1.5. ist ein Samstag, Frühdienst nur Mo–Fr: wer am Freitag 30.4. Frühdienst hatte (84 Einsatztage, 84 mod 3 = 0)
-      assert.equal(r['2027-05-01'], A)
+      // 1.5. ist ein Samstag, Frühdienst nur Mo–Fr: wer ihn hätte, fände er am Samstag statt
+      // (85 Einsatztage vor dem 1.5., 85 mod 3 = 1)
+      assert.equal(r['2027-05-01'], B)
       const may1 = createPlanner(rules).plan('2027-05-01', '2027-05-01').entries.find((e) => e.shiftId === 'fb')!
       assert.equal(may1.status, 'assigned')
     })
-    test('„andere Schicht“ am Wochenende: Person der Woche bzw. vom letzten Einsatztag', () => {
-      // Sonntag 26.12.2027, Frühdienst nur Mo–Fr: wer am Freitag 24.12. Frühdienst hatte
+    test('„andere Schicht“ am Wochenende: wer sie hätte, fände sie an dem Tag statt', () => {
+      // Sonntag 26.12.2027, Frühdienst nur Mo–Fr: theoretische Besetzung des Frühdiensts an diesem Tag
       const daily = team({ shifts: [shift({ id: 'frueh' }), bereitschaft({ assignment: 'shift', sourceShiftId: 'frueh', rotationGroupId: null })] })
-      const fri = createPlanner(daily).ruleAssignee(daily.shifts[0]!, '2027-12-24')
-      assert.equal(who(daily, 'fb', '2027-12-26', '2027-12-26')['2027-12-26'], fri)
+      const theoretical = createPlanner(daily).ruleAssignee(daily.shifts[0]!, '2027-12-26')
+      assert.ok(theoretical)
+      assert.equal(who(daily, 'fb', '2027-12-26', '2027-12-26')['2027-12-26'], theoretical)
       // Wöchentliche Rotation: wer in dieser Woche Frühdienst hat
       const weekly = team({
         groups: [{ id: 'w', unit: 'week', length: 1, segments: [{ validFrom: '2027-01-04', userIds: [A, B, C] }] }],
@@ -288,7 +290,7 @@ describe('3. Feiertage', () => {
       })
       const w = createPlanner(weekly)
       assert.equal(who(weekly, 'fb', '2027-05-01', '2027-05-01')['2027-05-01'], w.ruleAssignee(weekly.shifts[0]!, '2027-04-26'))
-      // Beginnt der Frühdienst erst nach dem Feiertag, hat niemand ihn gehabt
+      // Beginnt der Frühdienst erst nach dem Feiertag, hätte ihn niemand gehabt
       const later = team({ shifts: [shift({ id: 'frueh', validFrom: '2027-05-03' }), bereitschaft({ assignment: 'shift', sourceShiftId: 'frueh', critical: true })] })
       assert.equal(createPlanner(later).plan('2027-05-01', '2027-05-01').entries[0]!.status, 'unstaffed')
     })
