@@ -254,3 +254,19 @@ li.drop-target { outline: 2px dashed var(--accent, #3b6ea5); outline-offset: 2px
 .calendar-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9em; }
 .plan-grid td.calendar-cell .calendar-entry { display: block; }
 .ical-link input { flex: 1; min-width: 12rem; font-size: 0.85em; }
+
+/* Auswertung */
+.report-period { min-width: 12rem; text-align: center; }
+.report-filters label { min-width: 14rem; }
+ul.report-totals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.5rem; }
+ul.report-totals li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.55rem 0.75rem; display: flex; flex-direction: column; }
+ul.report-totals li strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+ul.report-totals li span { color: var(--muted); font-size: 0.85rem; }
+ul.report-totals li.warn { background: var(--warn-bg); border-color: #ecd28a; }
+.export-buttons { gap: 0.35rem; }
+.table-scroll { overflow-x: auto; }
+table.report-table th.num, table.report-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.report-table td.num { white-space: nowrap; }
+table.report-table td.warn { color: var(--danger); font-weight: 600; }
+table.report-table td:first-child { white-space: nowrap; }
+table.report-table td.breakdown { min-width: 9rem; white-space: pre-line; }

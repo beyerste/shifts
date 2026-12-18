@@ -271,3 +271,60 @@ export type Swap = {
 }
 
 export type OfficeDay = { weekday: number; startTime: string; endTime: string }
+
+/** Auswertung eines Teams (GET /v1/teams/{id}/report) */
+export type Report = {
+  from: string
+  to: string
+  shiftId: string | null
+  userId: string | null
+  totals: { entries: number; staffed: number; open: number; dropped: number; unstaffed: number; workMinutes: number; vacationDays: number; sickDays: number }
+  shifts: {
+    shiftId: string
+    name: string
+    color: string
+    critical: boolean
+    days: number
+    staffed: number
+    open: number
+    dropped: number
+    unstaffed: number
+    workMinutes: number
+    changes: { manual: number; swap: number; cover: number }
+    people: { userId: string; displayName: string; count: number; workMinutes: number }[]
+  }[]
+  people: {
+    userId: string
+    displayName: string
+    color: string
+    placeholder: boolean
+    shifts: number
+    workMinutes: number
+    weekendShifts: number
+    holidayShifts: number
+    covers: number
+    swapsTaken: number
+    missed: number
+    vacationDays: number
+    sickDays: number
+    tasks: number
+    tasksDone: number
+    perShift: { shiftId: string; count: number; workMinutes: number }[]
+  }[]
+  entries: {
+    date: string
+    shiftId: string
+    shiftName: string
+    start: string
+    end: string
+    workMinutes: number
+    userId: string | null
+    displayName: string | null
+    plannedUserId: string | null
+    plannedName: string | null
+    status: 'assigned' | 'dropped' | 'unstaffed' | 'open'
+    reason: 'manual' | 'swap' | 'cover' | null
+    absence: 'vacation' | 'sick' | null
+    holiday: boolean
+  }[]
+}

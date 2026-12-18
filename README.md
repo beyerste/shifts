@@ -31,6 +31,10 @@ Ausführlich mit allen Regeln: [`docs/konzept.md`](docs/konzept.md) und [`docs/p
 - Schichttausch und Übernahme zwischen Mitgliedern; Admins können Einsätze im Plan direkt ändern.
 - Aufgaben an Schichten oder Rotationen, mit optionalen Zeiten, Bestätigung per Haken und Neuverteilung bei Krankheit. Ist eine Schicht unbesetzt, geht die Aufgabe an die nächste besetzte Schicht; Admins können sie pro Tag einer anderen Person geben.
 
+**Auswertung**
+- Auswertung pro Team nach Schichten, nach Personen und als Liste der Einsätze, für Woche, Monat, Quartal, Jahr oder einen frei gewählten Zeitraum, auf Wunsch für eine Schicht oder Person.
+- Export als Excel, CSV, PDF und JSON.
+
 **Benachrichtigungen und Datenschutz**
 - Glocke in der Webseite, E-Mail pro Anlass wählbar, Erinnerung an kommende Schichten.
 - Datenexport pro Person, Löschfristen für Abwesenheiten (Standard 24 Monate), Änderungsprotokoll.

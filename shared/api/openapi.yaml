@@ -389,6 +389,34 @@ paths:
     delete:
       parameters: [{ name: shiftId, in: query, required: true, schema: { type: string, format: uuid } }, { name: date, in: query, required: true, schema: { type: string, format: date } }]
       responses: { '204': { description: Auf Regel zurückgesetzt } }
+  /v1/teams/{id}/report:
+    parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/from' }, { $ref: '#/components/parameters/to' }, { name: shiftId, in: query, schema: { type: string, format: uuid } }, { name: userId, in: query, schema: { type: string, format: uuid } }]
+    get:
+      summary: Auswertung nach Schichten, Personen und Einsätzen (höchstens 400 Tage, nur Team-Admins und Firmen-Admins); shiftId/userId schränken ein
+      responses:
+        '200':
+          description: 'totals, shifts (Tage, besetzt, offen, ausgefallen, unbesetzt, Minuten ohne Pausen, Änderungen, Personen), people (Einsätze, Minuten, Wochenende, Feiertag, Vertretungen, Tausch, ausgefallen, Urlaubs- und Krankheitstage, Aufgaben, je Schicht), entries'
+          content: { application/json: { schema: { type: object } } }
+  /v1/teams/{id}/report/export:
+    parameters:
+      - { $ref: '#/components/parameters/id' }
+      - { $ref: '#/components/parameters/from' }
+      - { $ref: '#/components/parameters/to' }
+      - { name: shiftId, in: query, schema: { type: string, format: uuid } }
+      - { name: userId, in: query, schema: { type: string, format: uuid } }
+      - { name: format, in: query, schema: { enum: [xlsx, csv, pdf, json], default: xlsx } }
+      - { name: view, in: query, description: 'Ansicht; bei CSV Pflicht, bei Excel und PDF ohne Angabe alle Ansichten', schema: { enum: [shifts, people, entries] } }
+      - { name: locale, in: query, description: Sprache der Datei, sonst die der Person, schema: { enum: [de, en] } }
+    get:
+      summary: Auswertung als Datei (Content-Disposition attachment); CSV mit BOM, deutsch mit Semikolon und Dezimalkomma
+      responses:
+        '200':
+          description: Datei
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            text/csv: { schema: { type: string } }
+            application/pdf: { schema: { type: string, format: binary } }
+            application/json: { schema: { type: object } }
 
   /v1/holiday-regions:
     get: { security: [], summary: Bundesländer und Feiertage zur Auswahl, responses: { '200': { description: OK } } }

@@ -774,6 +774,52 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.equal(ok(await request('GET', `/v1/teams/${team.id}/tasks`, undefined, anna.token)).length, 1)
   })
 
+  test('Auswertung nach Schichten und Personen mit Export', async () => {
+    const { org, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const anna = await joinTeam(org.id, team.id, admin, 'anna@muster.de', 'Anna')
+    const ben = await joinTeam(org.id, team.id, admin, 'ben@muster.de', 'Ben')
+    const frueh = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Frühdienst', startTime: '06:00', endTime: '14:00', weekdays: 31, validFrom: '2027-01-04', assignment: 'fixed', userId: anna.id, breaks: [{ minutes: 30 }],
+    }, admin), 201)
+    ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Spätdienst', startTime: '14:00', endTime: '22:00', weekdays: 31, validFrom: '2027-01-04', assignment: 'fixed', userId: ben.id,
+    }, admin), 201)
+    ok(await request('PUT', `/v1/teams/${team.id}/plan/overrides`, { shiftId: frueh.id, date: '2027-01-08', userId: ben.id }, admin))
+    ok(await request('POST', '/v1/absences/sick', { userId: ben.id, from: '2027-01-07', to: '2027-01-07' }, admin), 201)
+
+    const base = `/v1/teams/${team.id}/report?from=2027-01-04&to=2027-01-10`
+    // Nur Admins
+    assert.equal((await request('GET', base, undefined, anna.token)).statusCode, 403)
+    assert.equal((await request('GET', `/v1/teams/${team.id}/report?from=2027-01-04&to=2028-03-01`, undefined, admin)).statusCode, 400)
+    const report = ok(await request('GET', base, undefined, admin))
+    assert.deepEqual(report.shifts.map((s: any) => [s.name, s.days, s.staffed, s.dropped, s.workMinutes, s.changes.manual]), [
+      ['Frühdienst', 5, 5, 0, 5 * 450, 1],
+      ['Spätdienst', 5, 4, 1, 4 * 480, 0],
+    ])
+    assert.deepEqual(report.people.map((p: any) => [p.displayName, p.shifts, p.missed, p.sickDays]), [['Anna', 4, 0, 0], ['Ben', 5, 1, 1]])
+    const onlyBen = ok(await request('GET', `${base}&userId=${ben.id}`, undefined, admin))
+    assert.deepEqual(onlyBen.people.map((p: any) => p.displayName), ['Ben'])
+    assert.equal(onlyBen.entries.length, 6)
+
+    const exp = (q: string) => request('GET', `/v1/teams/${team.id}/report/export?from=2027-01-04&to=2027-01-10&${q}`, undefined, admin)
+    assert.equal((await exp('format=csv')).statusCode, 400)
+    const csv = await exp('format=csv&view=people&locale=de')
+    assert.equal(csv.statusCode, 200)
+    assert.match(csv.headers['content-disposition'] as string, /attachment; filename="auswertung-leitstelle-nach-personen-2027-01-04-2027-01-10\.csv"/)
+    assert.match(csv.body, /\r\nBen;5;39,50;0;0;0;0;1;0;1;0;0;1;4\r\n/)
+    const xlsx = await exp('format=xlsx&locale=en')
+    assert.equal(xlsx.headers['content-type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    assert.equal(xlsx.rawPayload.readUInt32LE(0), 0x04034b50)
+    const pdf = await exp(`format=pdf&view=shifts&shiftId=${frueh.id}`)
+    assert.equal(pdf.headers['content-type'], 'application/pdf')
+    assert.match(pdf.headers['content-disposition'] as string, /fruehdienst/)
+    assert.equal(pdf.rawPayload.subarray(0, 8).toString(), '%PDF-1.4')
+    const data = JSON.parse((await exp('format=json')).body)
+    assert.equal(data.team.name, 'Leitstelle')
+    assert.equal(data.totals.entries, 10)
+  })
+
   test('Datenschutz: Datenexport, Löschfrist für Abwesenheiten, Protokoll, Person entfernen', async () => {
     const { org, admin } = await company()
     const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
