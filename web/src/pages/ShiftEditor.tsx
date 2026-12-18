@@ -227,6 +227,8 @@ function ShiftDialog(props: { team: Team; members: Member[]; groups: RotationGro
       dayTimes: days,
       ...(days.length ? { startTime: days[0]!.startTime, endTime: days[0]!.endTime } : {}),
       breaks: breakMinutes > 0 ? [{ minutes: breakMinutes }] : [],
+      // An Feiertagen wird nicht gearbeitet: keine übernehmende Schicht nötig
+      ...(kind === 'holiday' && !d.holidayWorks ? { assignment: 'none' as const, critical: false, userId: null, rotationGroupId: null, sourceShiftId: null } : {}),
       ...(props.shift ? (running ? { effectiveFrom } : { validFrom }) : { kind, validFrom }),
     }
     // Nur das Ablaufdatum geändert: direkt an der Fassung, ohne neue Fassung ab Stichtag
