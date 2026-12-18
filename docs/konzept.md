@@ -124,7 +124,7 @@ Eine Feiertagsschicht ist eine besondere Schicht, die nur an Feiertagen gilt. Ei
 - **Wer übernimmt sie**, eine von drei Möglichkeiten:
   - eine **feste Person**,
   - eine **Rotationsgruppe** (eigene Reihenfolge nur für Feiertage, gezählt in Feiertagen statt in Tagen oder Wochen),
-  - eine **andere Schicht:** wer an diesem Tag regulär diese Schicht gehabt hätte, übernimmt die Feiertagsschicht. Beispiel: Wer laut Rotation am Ostermontag Frühdienst hätte, macht die Feiertagsbereitschaft.
+  - eine **andere Schicht:** wer an diesem Tag regulär diese Schicht gehabt hätte, übernimmt die Feiertagsschicht. Beispiel: Wer laut Rotation am Ostermontag Frühdienst hätte, macht die Feiertagsbereitschaft. Fällt der Feiertag auf einen Tag, an dem die Schicht nie stattfindet (z. B. Samstag bei Mo–Fr), übernimmt, wer sie hätte, fände sie an diesem Tag statt.
 - Ohne passende Feiertagsschicht ist ein Feiertag für das Team frei.
 - Tausch, Urlaub und Krankheit wirken auf Feiertagseinsätze genauso wie auf normale Einsätze.
 
