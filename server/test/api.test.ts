@@ -295,6 +295,15 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
       name: 'Feiertagsbereitschaft', kind: 'holiday', startTime: '09:00', endTime: '13:00', validFrom: '2027-01-01', assignment: 'shift', sourceShiftId: frueh.id,
     }, admin), 201)
 
+    // „Wird nicht gearbeitet“: keine übernehmende Schicht nötig, auch wenn noch „andere Schicht“ gewählt ist
+    const off = ok(await request('POST', `/v1/teams/${team.id}/shifts`, {
+      name: 'Heiligabend frei', kind: 'holiday', startTime: '09:00', endTime: '13:00', validFrom: '2027-01-01', holidayWorks: false,
+      holidayScope: 'selected', holidayKeys: ['christmas'], assignment: 'shift', sourceShiftId: null, critical: true,
+    }, admin), 201)
+    assert.equal(off.assignment, 'none')
+    assert.equal(off.critical, false)
+    assert.equal((await request('DELETE', `/v1/shifts/${off.id}`, undefined, admin)).statusCode, 204)
+
     const plan = ok(await request('GET', `/v1/teams/${team.id}/plan?from=2027-01-04&to=2027-01-08`, undefined, ben.token))
     const name = (id: string) => plan.people.find((p: any) => p.id === id)?.displayName
     assert.deepEqual(plan.entries.map((e: any) => name(e.userId)), ['Anna', 'Ben', 'Clara', 'Anna', 'Ben'])
