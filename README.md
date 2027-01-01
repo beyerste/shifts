@@ -86,8 +86,9 @@ Der Titel wird beim Squash-Merge zum Commit. Sein Vorsatz entscheidet, wo die Ä
 
 | Titel | Erscheint als | Nächste Version |
 |---|---|---|
-| `feat: …` oder `feat(kalender): …` | neue Funktion | 0.2.0 → 0.3.0 |
-| `fix: …` | Fehlerbehebung | 0.2.0 → 0.2.1 |
+| `feat: …` oder `feat(kalender): …` | neue Funktion | 1.0.0 → 1.1.0 |
+| `fix: …` | Fehlerbehebung | 1.0.0 → 1.0.1 |
+| `feat!: …` oder `fix!: …` (Bestehendes ändert sich unverträglich) | wie ohne `!` | 1.0.0 → 2.0.0 |
 | `docs: …`, `test: …`, `ci: …`, `chore: …` (auch `Doku:`, `Tests:`, `CI:`, `Intern:`) | interne Änderung, kein Hinweis | keine neue Version |
 
 Ohne einen dieser Vorsätze (z. B. `Kalender: …`) zeigt die Seite „Update“ die Änderung als neue Funktion, im Änderungsprotokoll der Version **fehlt** sie aber. Nachträglich korrigieren: in die Beschreibung des gemergten Pull Requests `BEGIN_COMMIT_OVERRIDE`, darunter den richtigen Titel und darunter `END_COMMIT_OVERRIDE` schreiben. Das wirkt beim nächsten Push auf `main`.
@@ -101,6 +102,6 @@ Hat ein Pull Request nur einen Commit, schlägt GitHub beim Squash-Merge dessen 
 **Neue Version veröffentlichen:** diesen Pull Request mergen. Danach entstehen Tag und GitHub-Release automatisch, und Server mit der Quelle „Letzte Version“ zeigen das Update an. Solange er offen ist, ändert sich für sie nichts.
 
 - Einstellungen: `release-please-config.json`; letzte Version: `.release-please-manifest.json` (nicht von Hand ändern).
-- Eine bestimmte Nummer, z. B. 1.0.0: im Text eines Commits auf `main` die Zeile `Release-As: 1.0.0` angeben. Von selbst bleibt es bei 0.x.
+- Die erste Version ist 1.0.0. Eine bestimmte spätere Nummer, z. B. 2.0.0: im Text eines Commits auf `main` die Zeile `Release-As: 2.0.0` angeben.
 - Einmalig nötig: unter *Settings → Actions → General* „Allow GitHub Actions to create and approve pull requests“ einschalten.
 - Den Release-PR legt GitHub Actions an; seine CI startet erst, wenn jemand mit Schreibrechten sie dort freigibt.

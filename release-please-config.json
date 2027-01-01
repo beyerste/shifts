@@ -3,7 +3,7 @@
   "bootstrap-sha": "f4a7ac8512667d314b265d6f8262a4294aa07ccc",
   "release-type": "simple",
   "include-component-in-tag": false,
-  "bump-minor-pre-major": true,
+  "initial-version": "1.0.0",
   "changelog-sections": [
     { "type": "feat", "section": "Neue Funktionen" },
     { "type": "fix", "section": "Fehlerbehebungen" },
