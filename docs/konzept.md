@@ -41,7 +41,7 @@ Eine Person gehört zu genau **einer Firma**, kann dort aber in **mehreren Teams
 
 | Rolle | Wer vergibt sie | Darf |
 | --- | --- | --- |
-| **System-Admin** | Installation (Kommandozeile) | Firmen anlegen, sperren, löschen; ersten Firmen-Admin einladen; Systemeinstellungen |
+| **System-Admin** | Installation (Kommandozeile) | Firmen anlegen, sperren, löschen; ersten Firmen-Admin einladen; Updates der Installation ansehen und starten; Systemeinstellungen |
 | **Firmen-Admin** (mehrere möglich) | System-Admin oder anderer Firmen-Admin | Logo, Farben und Einstellungen der Firma; Teams anlegen und löschen; Team-Admins bestimmen; Benutzer der Firma verwalten |
 | **Team-Admin** (mehrere möglich) | Firmen-Admin oder anderer Team-Admin | Mitglieder einladen und entfernen; Platzhalter anlegen und ersetzen; Schichten, Rotationen und Aufgaben pflegen; Urlaub freigeben; Plan manuell ändern; Team-Einstellungen |
 | **Mitglied** | Team-Admin (Einladung) | Eigene Schichten und Team-Übersicht sehen; Tausch anfragen und beantworten; Urlaub beantragen; Krankmeldung (je nach Team-Einstellung); Benachrichtigungen einstellen |
@@ -374,6 +374,7 @@ SHIFTS_DB_IP=192.168.1.210
 - **Ein Rechner:** `SHIFTS_ROLES="web db"`, beide IPs gleich. Die API verbindet sich lokal über einen Unix-Socket, die Datenbank ist von außen nicht erreichbar.
 - **Getrennt:** auf dem DB-Server `SHIFTS_ROLES=db`, auf dem Web-Server `SHIFTS_ROLES=web`. Die Datenbank nimmt dann nur TLS-Verbindungen von `SHIFTS_WEB_IP` an.
 - `infra/install.sh` liest `SHIFTS_ROLES` und richtet die passenden Teile ein (Firewall, Dienste, Sicherung). Ausrollen mit `sudo shifts-deploy` wie bei Pfadra.
+- **Updates:** System-Admins sehen auf der Seite „Update“, was es auf GitHub Neues gibt, wählen die Quelle (Zweig `main` oder letzte Version) und starten das Update. Die API legt dafür nur eine leere Datei an; eine systemd-Path-Unit startet das feste Skript als root. Ein Update geht nie auf einen älteren Stand zurück. Details: `infra/README.md`.
 - Später erweiterbar um mehrere Web-Server hinter dem Proxy (die API speichert keinen Zustand im Speicher; Benachrichtigungen laufen über eine Warteschlange in der Datenbank).
 
 ## Datenschutz

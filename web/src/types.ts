@@ -328,3 +328,32 @@ export type Report = {
     holiday: boolean
   }[]
 }
+
+export type UpdateRun = {
+  status: 'none' | 'waiting' | 'running' | 'done' | 'failed'
+  reason: 'no_response' | 'interrupted' | null
+  log: string
+  at: string | null
+}
+
+/** Installierte Version und was es auf GitHub Neues gibt (nur System-Admins) */
+export type UpdateState = {
+  version: string
+  commit: string | null
+  commitUrl: string | null
+  branch: string
+  source: 'main' | 'version'
+  available: boolean
+  result: {
+    changes: { kind: 'feature' | 'fix'; text: string; url: string; date: string }[]
+    internal: number
+    release: string | null
+    newer: boolean
+  } | null
+  checkedAt: string | null
+  error: string | null
+  checking: boolean
+  autoCheck: boolean
+  canInstall: boolean
+  run: UpdateRun
+}

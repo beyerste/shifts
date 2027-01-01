@@ -464,6 +464,19 @@ paths:
       requestBody: { content: { application/json: { schema: { type: object, properties: { from: { type: string, format: date }, to: { type: string, format: date }, title: { type: string }, note: { type: string, description: 'leer = keine Notiz' }, startTime: { type: [string, 'null'], description: 'null = ganztägig, löscht auch endTime' }, endTime: { type: [string, 'null'] } } } } } }
       responses: { '200': { description: Geändert, content: { application/json: { schema: { $ref: '#/components/schemas/CalendarEntry' } } } } }
     delete: { responses: { '204': { description: Gelöscht } } }
+  /v1/system/update:
+    get: { summary: 'Installierte Version, letzte Prüfung und letzter Lauf (alle /v1/system/update nur für System-Admins, sonst 403)', responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateState' } } } } } }
+  /v1/system/update/check:
+    post: { summary: Jetzt bei GitHub prüfen, responses: { '200': { description: 'Neuer Stand; ging die Prüfung schief, steht der Grund in error', content: { application/json: { schema: { $ref: '#/components/schemas/UpdateState' } } } } } }
+  /v1/system/update/source:
+    put:
+      summary: Quelle für Updates wählen und gleich prüfen
+      requestBody: { content: { application/json: { schema: { type: object, required: [source], properties: { source: { enum: [main, version], description: 'main = Zweig, version = letztes GitHub-Release' } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateState' } } } }, '409': { description: update_not_installed } }
+  /v1/system/update/start:
+    post: { summary: Update auf dem Server anfordern, responses: { '202': { description: Angefordert, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateRun' } } } }, '409': { description: update_running oder update_not_installed } } }
+  /v1/system/update/run:
+    get: { summary: Letzter oder laufender Lauf mit Protokoll, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateRun' } } } } } }
 
 components:
   securitySchemes:
@@ -492,10 +505,39 @@ components:
       properties:
         code:
           type: string
-          enum: [invalid_input, low_contrast, wrong_password, invalid_credentials, invalid_token, unauthorized, forbidden, organization_blocked, not_found, conflict, email_in_other_organization, email_taken, identity_not_linked, identity_taken, last_org_admin, last_system_admin, too_many_requests, provider_not_configured]
+          enum: [invalid_input, low_contrast, wrong_password, invalid_credentials, invalid_token, unauthorized, forbidden, organization_blocked, not_found, conflict, email_in_other_organization, email_taken, identity_not_linked, identity_taken, last_org_admin, last_system_admin, too_many_requests, provider_not_configured, update_not_installed, update_running]
         title: { type: string }
         detail: { type: string }
         status: { type: integer }
+    UpdateRun:
+      type: object
+      properties:
+        status: { enum: [none, waiting, running, done, failed] }
+        reason: { enum: [no_response, interrupted, null] }
+        log: { type: string }
+        at: { type: [string, 'null'], format: date-time }
+    UpdateState:
+      type: object
+      properties:
+        version: { type: string }
+        commit: { type: [string, 'null'] }
+        commitUrl: { type: [string, 'null'] }
+        branch: { type: string }
+        source: { enum: [main, version] }
+        available: { type: boolean, description: 'neue Funktionen oder Fehlerbehebungen; interne Änderungen zählen nicht' }
+        result:
+          type: [object, 'null']
+          properties:
+            changes: { type: array, items: { type: object, properties: { kind: { enum: [feature, fix] }, text: { type: string }, url: { type: string }, date: { type: string, format: date-time } } } }
+            internal: { type: integer }
+            release: { type: [string, 'null'] }
+            newer: { type: boolean, description: 'installiert ist schon mehr als die Quelle' }
+        checkedAt: { type: [string, 'null'], format: date-time }
+        error: { enum: [no_commit, no_github, diverged, unknown_commit, rate_limited, http, offline, unreadable, null] }
+        checking: { type: boolean }
+        autoCheck: { type: boolean }
+        canInstall: { type: boolean }
+        run: { $ref: '#/components/schemas/UpdateRun' }
     Color: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
     Subdivision: { type: [string, 'null'], description: 'Bundesland, z. B. DE-BY; null = nur bundesweite Feiertage bzw. wie die Firma' }
     HolidayMode: { enum: [holiday_shifts, off, regular, per_shift] }

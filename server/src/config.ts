@@ -25,6 +25,15 @@ export type Config = {
   }
   mail: { smtpUrl: string | undefined; from: string }
   microsoft: { clientId: string; clientSecret: string } | undefined
+  updates: {
+    /** Repo und Zweig, die shifts-deploy ausrollt; der Hinweis auf eine neue Version vergleicht mit demselben Stand */
+    repo: string
+    branch: string
+    /** Im Hintergrund auf eine neue Version prüfen; mit SHIFTS_UPDATE_CHECK=0 nur noch auf Knopfdruck */
+    autoCheck: boolean
+    /** Einziges Verzeichnis, in das die API schreiben darf (StateDirectory in shifts-api.service) */
+    dataDir: string
+  }
 }
 
 function parseSslMode(value: string | undefined): Config['database']['ssl'] {
@@ -66,5 +75,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     mail: { smtpUrl: env.SHIFTS_SMTP_URL || undefined, from: env.SHIFTS_MAIL_FROM || 'Shifts <keine-antwort@localhost>' },
     microsoft: msId && msSecret ? { clientId: msId, clientSecret: msSecret } : undefined,
+    updates: {
+      repo: env.SHIFTS_REPO || 'git@github.com:beyerste/shifts.git',
+      branch: env.SHIFTS_BRANCH || 'main',
+      autoCheck: env.SHIFTS_UPDATE_CHECK !== '0',
+      dataDir: env.SHIFTS_DATA_DIR || '/var/lib/shifts-api',
+    },
   }
 }

@@ -3,6 +3,9 @@
 //   SHIFTS_TEST_DATABASE_URL=postgres://shifts:shifts@localhost/shifts_test npm test
 // Die Datenbank wird dabei geleert; ihr Name muss deshalb "test" enthalten.
 import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { after, before, beforeEach, describe, test } from 'node:test'
 import pg from 'pg'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
@@ -14,6 +17,7 @@ import { hashPassword } from '../src/auth/passwords.ts'
 import type { MicrosoftIdentity } from '../src/auth/microsoft.ts'
 import { processEmailQueue, scheduleUnstaffed, scheduleUpcoming } from '../src/notify/notify.ts'
 import { applyRetention } from '../src/privacy/routes.ts'
+import { createUpdates } from '../src/updates/updates.ts'
 
 const url = process.env.SHIFTS_TEST_DATABASE_URL
 const PASSWORD = 'Schichtplan-123'
@@ -26,10 +30,14 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
   const mails: Mail[] = []
   const msIdentities = new Map<string, MicrosoftIdentity>()
   let ip = 0
+  const updateDir = mkdtempSync(join(tmpdir(), 'shifts-update-'))
+  const unitFile = join(updateDir, 'shifts-update.path')
 
   before(async () => {
     assert.match(new URL(url!).pathname, /test/, 'Testdatenbank muss "test" im Namen haben')
     db = new pg.Pool({ connectionString: url })
+    mkdirSync(join(updateDir, '.git'))
+    writeFileSync(join(updateDir, '.git', 'HEAD'), 'a'.repeat(40))
     await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
     await migrate(db)
     const config = loadConfig({ SHIFTS_JWT_SECRET: 't'.repeat(64), SHIFTS_PUBLIC_URL: 'https://shifts.test' })
@@ -37,6 +45,19 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
       config,
       db,
       mailer: async (mail) => void mails.push(mail),
+      updates: createUpdates({
+        ...config.updates,
+        dataDir: updateDir,
+        root: updateDir,
+        logFile: join(updateDir, 'update.log'),
+        unitFile,
+        fetchJson: async (url) => {
+          if (url.endsWith('/releases/latest')) return { tag_name: 'v1.0.0' }
+          if (url.includes('...v1.0.0?')) return { status: 'behind', total_commits: 0, commits: [] }
+          const message = 'Kalender pro Firma und Team (#68)'
+          return { status: 'ahead', total_commits: 1, commits: [{ sha: 'b'.repeat(40), parents: [{ sha: 'a'.repeat(40) }], commit: { message, committer: { date: '2026-12-14T10:00:00Z' } } }] }
+        },
+      }),
       microsoft: {
         authorizeUrl: ({ state }) => `https://login.test/authorize?state=${state}`,
         exchange: async (code) => msIdentities.get(code),
@@ -46,6 +67,7 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
   after(async () => {
     await app.close()
     await db.end()
+    rmSync(updateDir, { recursive: true })
   })
   beforeEach(async () => {
     await db.query('TRUNCATE organizations, users CASCADE')
@@ -866,6 +888,46 @@ describe('API', { skip: url ? false : 'SHIFTS_TEST_DATABASE_URL nicht gesetzt' }
     assert.equal((await request('DELETE', `/v1/organizations/${org.id}/users/${anna.id}`, undefined, admin)).statusCode, 204)
     assert.equal(Number((await db.query('SELECT count(*) FROM absences WHERE user_id = $1', [anna.id])).rows[0].count), 0)
     assert.equal(Number((await db.query('SELECT count(*) FROM team_members WHERE user_id = $1', [anna.id])).rows[0].count), 0)
+  })
+
+  test('Update: nur für System-Admins, Quelle wählen, genau einmal starten', async () => {
+    const { org, sys, admin } = await company()
+    const team = ok(await request('POST', `/v1/organizations/${org.id}/teams`, { name: 'Leitstelle' }, admin), 201)
+    const mia = await joinTeam(org.id, team.id, admin, 'mia@muster.de', 'Mia')
+    writeFileSync(unitFile, '')
+    const calls = [
+      ['GET', '/v1/system/update'],
+      ['GET', '/v1/system/update/run'],
+      ['POST', '/v1/system/update/check', {}],
+      ['PUT', '/v1/system/update/source', { source: 'version' }],
+      ['POST', '/v1/system/update/start', {}],
+    ] as const
+    for (const [method, path, payload] of calls) {
+      for (const token of [admin, mia.token]) assert.equal((await request(method, path, payload, token)).statusCode, 403, path)
+      assert.equal((await request(method, path, payload)).statusCode, 401, path)
+    }
+    const requested = join(updateDir, 'update-anfordern')
+    assert.equal(existsSync(requested), false)
+    assert.equal(existsSync(join(updateDir, 'update-quelle')), false)
+
+    const before = ok(await request('GET', '/v1/system/update', undefined, sys))
+    assert.deepEqual([before.source, before.available, before.result, before.run.status], ['main', false, null, 'none'])
+    const checked = ok(await request('POST', '/v1/system/update/check', {}, sys))
+    assert.equal(checked.available, true)
+    assert.equal(checked.result.changes[0].url, 'https://github.com/beyerste/shifts/pull/68')
+    assert.equal((await request('PUT', '/v1/system/update/source', { source: 'quatsch' }, sys)).statusCode, 400)
+    const version = ok(await request('PUT', '/v1/system/update/source', { source: 'version' }, sys))
+    assert.deepEqual([version.source, version.available, version.result.newer, version.result.release], ['version', false, true, 'v1.0.0'])
+
+    assert.equal(ok(await request('POST', '/v1/system/update/start', { branch: 'böse' }, sys), 202).status, 'waiting')
+    assert.equal(readFileSync(requested, 'utf8'), '', 'nichts aus der Anfrage landet in der Datei')
+    assert.equal(ok(await request('POST', '/v1/system/update/start', {}, sys), 409).code, 'update_running')
+    rmSync(requested)
+    rmSync(unitFile)
+    assert.equal(ok(await request('POST', '/v1/system/update/start', {}, sys), 409).code, 'update_not_installed')
+    assert.equal(existsSync(requested), false)
+    const log = (await db.query(`SELECT action, entity FROM audit_log WHERE entity LIKE 'update%' ORDER BY created_at`)).rows
+    assert.deepEqual(log, [{ action: 'update', entity: 'update_source' }, { action: 'start', entity: 'update' }])
   })
 
   test('Eigene freie Tage und Feiertage des Teams', async () => {
