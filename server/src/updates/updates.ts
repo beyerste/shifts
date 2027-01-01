@@ -72,14 +72,14 @@ export function githubSlug(repo: string): string {
   return /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(repo)?.[1] ?? ''
 }
 
-const FIX = /^(?:fix|fehler|bugfix|hotfix)(?:\([^)]*\))?!?:\s*/i
+const FIX = /^(?:fix|revert|fehler|bugfix|hotfix)(?:\([^)]*\))?!?:\s*/i
 const INTERNAL = /^(?:doku|docs?|tests?|ci|build|chore|refactor|style|intern|release)(?:\([^)]*\))?!?:/i
 /** Vorsätze ohne Aussage für die Anzeige; Bereiche wie „Kalender:“ bleiben stehen */
 const FEATURE_PREFIX = /^(?:feat|feature|perf)(?:\([^)]*\))?!?:\s*/i
 
 /**
- * Titel eines Commits einordnen. Die Titel in diesem Repo sind frei formuliert („Kalender: …“), nur „Fix: …“ und
- * „Doku: …“ haben eine feste Bedeutung. Alles ohne bekannten Vorsatz zählt als neue Funktion.
+ * Titel eines Commits einordnen. Neue Titel folgen den Vorsätzen für release-please (README, „Titel von Pull
+ * Requests“), ältere sind frei formuliert („Kalender: …“). Alles ohne bekannten Vorsatz zählt als neue Funktion.
  */
 export function classify(title: string): { kind: Change['kind'] | 'internal'; text: string } {
   if (INTERNAL.test(title)) return { kind: 'internal', text: title }
