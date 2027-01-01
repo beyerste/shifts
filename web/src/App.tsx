@@ -13,6 +13,7 @@ import { TeamPlanPage } from './pages/TeamPlan'
 import { TeamAdminPage } from './pages/TeamAdmin'
 import { CompanyPage } from './pages/Company'
 import { SystemPage } from './pages/System'
+import { UpdatePage, useUpdateAvailable } from './pages/Update'
 import { AccountPage } from './pages/Account'
 import { NotificationsPage, useUnread } from './pages/Notifications'
 import { AbsencesPage } from './pages/Absences'
@@ -32,6 +33,7 @@ const PRIVATE: { pattern: string; render: (p: Record<string, string>) => ReactNo
   { pattern: '/teams/:id/verwaltung', render: (p) => <TeamAdminPage teamId={p.id!} /> },
   { pattern: '/firma', render: () => <CompanyPage /> },
   { pattern: '/system', render: () => <SystemPage /> },
+  { pattern: '/update', render: () => <UpdatePage /> },
   { pattern: '/konto', render: () => <AccountPage /> },
   { pattern: '/benachrichtigungen', render: () => <NotificationsPage /> },
   { pattern: '/abwesenheiten', render: () => <AbsencesPage /> },
@@ -97,10 +99,11 @@ function Shell({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const { path } = useLocation()
   const [unread] = useUnread()
+  const updateAvailable = useUpdateAvailable(!!me?.user.systemAdmin)
   if (!me) return null
   const org = me.organization
   const logo = org?.logos.includes('light') ? `/v1/organizations/${org.id}/logo/light` : null
-  const nav = (href: string, label: string, active = path === href) => (
+  const nav = (href: string, label: ReactNode, active = path === href) => (
     <Link href={href} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined}>
       {label}
     </Link>
@@ -122,6 +125,9 @@ function Shell({ children }: { children: ReactNode }) {
           ))}
           {me.user.orgAdmin ? nav('/firma', t('nav.company')) : null}
           {me.user.systemAdmin ? nav('/system', t('nav.system')) : null}
+          {me.user.systemAdmin
+            ? nav('/update', <>{t('nav.update')}{updateAvailable ? <span className="badge new">{t('update.new')}</span> : null}</>)
+            : null}
         </nav>
         <div className="user-nav">
           <Link

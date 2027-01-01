@@ -24,6 +24,8 @@ import { absenceRoutes } from './absences/routes.ts'
 import { swapRoutes } from './swaps/routes.ts'
 import { taskRoutes } from './tasks/routes.ts'
 import { privacyRoutes } from './privacy/routes.ts'
+import { updateRoutes } from './updates/routes.ts'
+import type { Updates } from './updates/updates.ts'
 
 export type AppDeps = {
   config: Config
@@ -31,6 +33,7 @@ export type AppDeps = {
   mailer: Mailer
   /** Anmeldung mit Microsoft; ohne Client-ID und Geheimnis in shifts.env nicht verfügbar */
   microsoft?: MicrosoftProvider
+  updates: Updates
   logger?: boolean
 }
 
@@ -102,5 +105,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(holidayRoutes)
   app.register(calendarRoutes)
   app.register(reportRoutes)
+  app.register(updateRoutes)
   return app
 }

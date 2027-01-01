@@ -42,7 +42,7 @@ Am Ende zeigt das Skript drei Schritte:
 
 1. **Deploy-Schlüssel** bei GitHub eintragen (Repo → Settings → Deploy keys, nur Lesen).
 2. **Ausrollen:** `sudo shifts-deploy` holt `main`, prüft die Planregeln, baut die Webseite und
-   startet die API neu. Das ist auch später der Befehl für jedes Update.
+   startet die API neu. Spätere Updates gehen auch auf der Webseite, siehe [Updates](#updates).
 3. **Ersten System-Admin anlegen:** `sudo shifts-admin systemadmin du@example.de "Dein Name"`.
    Der Befehl zeigt einen Link, über den du dein Passwort festlegst. Danach legst du auf der
    Webseite unter „System“ die erste Firma an und lädst ihren Firmen-Admin ein.
@@ -62,6 +62,36 @@ Beide Server bekommen **dieselbe** `shifts.env`, nur `SHIFTS_ROLES` unterscheide
 
 Ein späterer Umzug der Datenbank: Sicherung mit `pg_restore` auf dem neuen Server einspielen,
 `SHIFTS_DB_IP` und `SHIFTS_ROLES` ändern und `install.sh` auf beiden Servern erneut laufen lassen.
+
+## Updates
+
+System-Admins sehen im Menü den Punkt **Update**, mit der Marke „neu“, sobald es auf GitHub neue Funktionen oder
+Fehlerbehebungen gibt. Firmen-Admins und andere Personen sehen ihn nicht, weil ein Update alle Firmen betrifft.
+
+- **Quelle:** „Zweig main“ (Standard, jede Änderung sofort) oder „Letzte Version“ (letztes GitHub-Release).
+  `sudo shifts-deploy` richtet sich nach derselben Auswahl. Ein Update geht nie auf einen älteren Stand zurück;
+  solange es kein Release gibt, ändert „Letzte Version“ nichts.
+- **Jetzt aktualisieren** startet `shifts-deploy` auf dem Server und zeigt die Ausgabe. Scheitern Tests oder Bau,
+  läuft der bisherige Stand weiter.
+- **Prüfung:** Die API fragt beim Start und dann alle 6 Stunden die öffentliche GitHub-API ab, nach einem Fehler nach
+  1 Stunde. `SHIFTS_UPDATE_CHECK=0` in `shifts.env` (dann `sudo systemctl restart shifts-api`) schaltet das ab, „Jetzt
+  prüfen“ geht weiter. Das Repo muss dafür öffentlich sein.
+
+**Auf einem schon eingerichteten Server** einmal nachholen, sonst zeigt die Seite nur den Befehl für das Update von Hand:
+
+```bash
+cd ~/shifts && git pull && sudo ./infra/install.sh
+sudo shifts-deploy
+```
+
+`install.sh` ist auch nötig, wenn das Protokoll meldet, dass sich unter `infra/` etwas geändert hat: Ein Update tauscht
+die Skripte und Dienste des Servers nicht selbst aus.
+
+**Rechte:** Die API läuft ohne Root-Rechte und ohne sudo. Sie legt nur die leere Datei
+`/var/lib/shifts-api/update-anfordern` an. `shifts-update.path` wartet darauf und startet `shifts-update.service`,
+der das feste Skript `/usr/local/sbin/shifts-update` als root ausführt. Beide Skripte gehören root; Git, npm und die Tests
+laufen darin als Benutzer `shifts`. Das Protokoll liegt in `/var/log/shifts-update.log`, wo die API nicht schreiben darf.
+Button abschalten: `sudo systemctl disable --now shifts-update.path` (das nächste `install.sh` schaltet ihn wieder ein).
 
 ## E-Mail
 
@@ -94,7 +124,8 @@ nur, wenn jemand eine Einladung mit Microsoft annimmt oder es angemeldet unter �
 
 | Befehl | Wozu |
 |---|---|
-| `sudo shifts-deploy` | neuesten Stand von `main` ausrollen |
+| `sudo shifts-deploy` | neuen Stand ausrollen (Quelle wie auf der Seite „Update“) |
+| `cat /var/log/shifts-update.log` | Protokoll des letzten Updates über die Webseite |
 | `sudo shifts-admin` | Hilfe: System-Admins, Passwort-Links, Firmen |
 | `journalctl -u shifts-api -f` | Protokoll der API (wird nach 14 Tagen gelöscht) |
 | `sudo systemctl start shifts-db-backup` | Sicherung sofort anlegen |

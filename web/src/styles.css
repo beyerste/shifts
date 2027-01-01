@@ -270,3 +270,14 @@ table.report-table td.num { white-space: nowrap; }
 table.report-table td.warn { color: var(--danger); font-weight: 600; }
 table.report-table td:first-child { white-space: nowrap; }
 table.report-table td.breakdown { min-width: 9rem; white-space: pre-line; }
+
+/* Update */
+.radio input { flex: none; margin-top: 0.2rem; }
+.badge.new { background: var(--surface); border-color: var(--surface); color: var(--brand); font-weight: 700; margin: 0; }
+pre.command { margin: 0; padding: 0.6rem 0.75rem; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font-size: 0.85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.command.log { max-height: 24rem; overflow-y: auto; }
+.update-card p { margin: 0; }
+.update-changes { margin: 0.35rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.3rem; overflow-wrap: anywhere; }
+.update-run summary, .card details summary { cursor: pointer; }
+.update-run > p, .update-run > pre, .card details > pre { margin-top: 0.5rem; }
+.update-run.failed { border-left: 4px solid var(--danger); }

@@ -131,46 +131,10 @@ if [[ $ROLE_WEB == true ]]; then
   if [[ -n ${SHIFTS_DOMAIN:-} ]]; then BASE_URL=https://$SHIFTS_DOMAIN; else BASE_URL=http://$SHIFTS_WEB_IP; fi
   TRUSTED_PROXIES=${SHIFTS_TRUSTED_PROXIES:-private_ranges}
 
-  log "shifts-deploy anlegen"
-  cat >/usr/local/sbin/shifts-deploy <<EOF
-#!/usr/bin/env bash
-# Holt ${SHIFTS_BRANCH:-main} von GitHub, testet und baut API und Webseite und veröffentlicht sie.
-# Aufruf: sudo shifts-deploy
-set -euo pipefail
-if [[ \$(id -un) == root ]]; then
-  runuser -u shifts -- env HOME=/var/lib/shifts "\$0" "\$@"
-  systemctl restart shifts-api
-  for i in \$(seq 1 30); do
-    if curl -fsS -m 2 -o /dev/null http://127.0.0.1:8080/v1/health; then
-      echo "API läuft: $BASE_URL/v1/health"
-      exit 0
-    fi
-    sleep 1
-  done
-  echo "Die API antwortet nicht. Protokoll: journalctl -u shifts-api -n 50" >&2
-  exit 1
-fi
-[[ \$(id -un) == shifts ]] || { echo "Bitte mit sudo aufrufen: sudo shifts-deploy" >&2; exit 1; }
-cd /opt/shifts
-if [[ ! -d .git ]]; then
-  git clone --branch ${SHIFTS_BRANCH:-main} ${SHIFTS_REPO:-git@github.com:beyerste/shifts.git} .
-else
-  git fetch --prune origin ${SHIFTS_BRANCH:-main}
-  git reset --hard FETCH_HEAD
-fi
-echo "Stand: \$(git log -1 --format='%h %s (%cr)')"
-
-# API: Abhängigkeiten und Tests ohne Datenbank (Planregeln)
-(cd server && npm ci --omit=dev --no-audit --no-fund && node --test test/plan.test.ts)
-
-cd web
-npm ci --no-audit --no-fund
-npx vitest run
-npm run build
-rsync -a --delete dist/ /var/www/shifts/
-echo "Veröffentlicht: $BASE_URL"
-EOF
-  chmod 0755 /usr/local/sbin/shifts-deploy
+  log "shifts-deploy und shifts-update anlegen"
+  # Kopien, die root gehören: /opt/shifts gehört "shifts", von dort soll der Update-Dienst nichts als root ausführen
+  install -m 0755 "$INFRA_DIR/deploy.sh" /usr/local/sbin/shifts-deploy
+  install -m 0755 "$INFRA_DIR/update.sh" /usr/local/sbin/shifts-update
 
   log "Shifts-API einrichten (Dienst shifts-api)"
   if [[ ! -f /etc/shifts/api.env ]]; then
@@ -216,6 +180,9 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+# /var/lib/shifts-api: einziges Verzeichnis, in das die API schreiben darf (Auswahl und Anforderung für Updates)
+StateDirectory=shifts-api
+StateDirectoryMode=0750
 # Passwortprüfungen brauchen höchstens ~256 MB; läuft die API voll, startet nur sie neu.
 MemoryMax=1G
 
@@ -227,6 +194,36 @@ EOF
   if [[ -f /opt/shifts/server/src/main.ts && -d /opt/shifts/server/node_modules ]]; then
     systemctl restart shifts-api
   fi
+
+  log "Update-Button der Webseite einrichten (shifts-update.path)"
+  # Die API hat keine Root-Rechte. Sie legt nur eine leere Datei an; systemd startet dann das feste Skript als root.
+  cat >/etc/systemd/system/shifts-update.service <<'EOF'
+[Unit]
+Description=Shifts: Update über die Webseite
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/shifts-update
+TimeoutStartSec=30min
+EOF
+  cat >/etc/systemd/system/shifts-update.path <<'EOF'
+[Unit]
+Description=Shifts: wartet auf den Update-Button der Webseite
+
+[Path]
+PathExists=/var/lib/shifts-api/update-anfordern
+Unit=shifts-update.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  # Eine liegengebliebene Anforderung soll beim Einschalten kein Update auslösen
+  rm -rf /var/lib/shifts-api/update-anfordern
+  systemctl daemon-reload
+  systemctl enable shifts-update.path
+  systemctl restart shifts-update.path
 
   log "shifts-admin anlegen"
   cat >/usr/local/sbin/shifts-admin <<'EOF'

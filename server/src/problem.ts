@@ -63,6 +63,8 @@ export const problems = {
     ),
   identityTaken: () => new Problem(409, 'identity_taken', 'Dieses Microsoft-Konto ist schon mit einem anderen Konto verbunden'),
   providerNotConfigured: () => new Problem(503, 'provider_not_configured', 'Die Anmeldung mit Microsoft ist auf dem Server nicht eingerichtet'),
+  updateNotInstalled: () => new Problem(409, 'update_not_installed', 'Der Update-Dienst ist auf dem Server nicht eingerichtet'),
+  updateRunning: () => new Problem(409, 'update_running', 'Es läuft schon ein Update'),
   /** `retryAfter` in Sekunden; steht im Header Retry-After (RFC 9110) und, gerundet auf Minuten, im Text. */
   tooManyRequests: (retryAfter: number) => {
     const seconds = Math.max(1, Math.ceil(retryAfter))
