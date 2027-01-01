@@ -84,17 +84,18 @@ describe('Hinweis auf eine neue Version', () => {
 
   test('Titel einordnen', () => {
     const kind = (title: string) => classify(title).kind
-    for (const t of ['Doku: README', 'docs: Konzept', 'CI: schneller', 'Tests: mehr', 'Intern: aufräumen', 'chore(deps): pg']) assert.equal(kind(t), 'internal', t)
-    for (const t of ['Fix: x', 'fix(plan)!: x', 'Revert "Kalender (#68)"']) assert.equal(kind(t), 'fix', t)
+    for (const t of ['Doku: README', 'docs: Konzept', 'CI: schneller', 'Tests: mehr', 'Intern: aufräumen', 'chore(deps): pg', 'chore(main): release 0.2.0']) assert.equal(kind(t), 'internal', t)
+    for (const t of ['Fix: x', 'fix(plan)!: x', 'Revert "Kalender (#68)"', 'revert: Kalender']) assert.equal(kind(t), 'fix', t)
     for (const t of ['Testlauf für Pläne', 'Fixe Schichten', 'Plan: nur Abwesende', 'feat: x']) assert.equal(kind(t), 'feature', t)
   })
 
   test('Nur interne Änderungen oder gar keine: kein Hinweis', async () => {
     const { updates, answer } = setup()
-    answer.commits = line('Doku: README')
+    // Auch der gemergte Release-PR von release-please
+    answer.commits = line('Doku: README', 'chore(main): release 0.2.0 (#80)')
     await updates.check()
     assert.equal(updates.state().available, false)
-    assert.equal(updates.state().result!.internal, 1)
+    assert.equal(updates.state().result!.internal, 2)
     answer.commits = []
     answer.status = 'identical'
     await updates.check()

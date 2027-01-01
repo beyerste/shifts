@@ -1,0 +1,18 @@
+# Pflegt den Release-PR (Version und CHANGELOG.md) und veröffentlicht nach dessen Merge das GitHub-Release.
+# Einstellungen: release-please-config.json, Ablauf: README.md, Abschnitt „Versionen und Releases“
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5
